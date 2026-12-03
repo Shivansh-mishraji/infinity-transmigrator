@@ -1,5 +1,9 @@
-# INFINITY production foundation 0.1
-Requires Node.js 22. Run `npm test`, then `npm start`, open http://localhost:5173.
-No dependencies. Static hosting can serve index.html, engine.mjs and worlds.mjs.
-Test divergence: fork, help local protagonist, advance three times, switch to root and compare history.
-This is an early implementation increment, not the finished game. Browser storage is localStorage, not the planned transactional database. Branches are deep copies, not copy-on-write. Seed is reserved and not yet used. NPCs have simple aging and training; story events are shared templates. Reincarnation is manually triggered; body simulation is pending. No graphics, combat, or complete story arcs. Browser integration not tested. Next: validated persistence, character bodies and data-driven story rules.
+# INFINITY · The Transmigrator
+
+Install with `npm ci` on Node 22.13+. Run `npm start` and open http://localhost:3000.
+
+Walk with the arrow keys or direction buttons. Approach the figure by the pool to offer aid. Fork a timeline, offer aid in the fork, and wait three times to compare the result with the root timeline. Changes autosave to the loaded journey slot.
+
+Run `npm run typecheck`, `npm test` and `npm run build`. For the browser suite, install Chromium with `npx playwright install chromium`, then run `npm run test:browser`. Set `INFINITY_CHROMIUM` to use an existing Chromium executable.
+
+The repository contains an in-development checkpoint. See [Development status](DEVELOPMENT_STATUS.md) for shipped behavior and the next task, and [Requirements](TASKS.md) for the full release scope.

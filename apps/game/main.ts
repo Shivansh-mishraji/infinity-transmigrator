@@ -1,0 +1,141 @@
+import './style.css';
+import { create, command, type Command } from '../../packages/simulation/index.ts';
+import { openSaves, slots, exportSave, importSave, importLegacy, type Slot } from '../../packages/persistence/index.ts';
+import { worlds } from '../../content/worlds/index.ts';
+import { meeting, spawn } from '../../content/worlds/terrain.ts';
+import { drawMap } from './map.ts';
+
+const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const destination = element<HTMLSelectElement>('world');
+const timelines = element<HTMLSelectElement>('branch');
+const slotControl = element<HTMLSelectElement>('slot');
+const help = element<HTMLButtonElement>('help');
+const alert = element('error');
+const notice = element('notice');
+const files = element<HTMLInputElement>('import');
+const map = element<HTMLCanvasElement>('map');
+for (const world of worlds) destination.add(new Option(world.title, world.id));
+for (const [index, slot] of slots.entries()) slotControl.add(new Option('Journey ' + (index + 1), slot));
+destination.value = 'arcane';
+
+let state = create();
+let slot: Slot = slots[0];
+let revision = 0;
+let recovered = false;
+let busy = false;
+const database = openSaves();
+void database.catch(() => {}); // Commands report database failures through perform().
+
+function render() {
+  const branch = state.branches[state.active];
+  const instance = branch.worlds[state.world];
+  const host = instance.npcs[0];
+  const position = instance.position ?? spawn;
+  const realm = worlds.findIndex(world => world.id === state.world);
+  const adjacent = Math.abs(position.x - meeting.x) + Math.abs(position.y - meeting.y) <= 1;
+  element('realm').textContent = worlds[realm].title;
+  element('status').textContent = `Day ${branch.day} · Life ${state.soul.life} · Soul XP ${state.soul.xp}`;
+  element('location').textContent = `Position ${position.x + 1}, ${position.y + 1}. ` + (host.alive
+    ? adjacent ? `${host.name} is within speaking distance.` : `${host.name} awaits by the pool.`
+    : `${host.name} has died.`);
+  help.disabled = !adjacent || !host.alive;
+  timelines.replaceChildren(...Object.keys(state.branches).map(id => new Option(id, id)));
+  timelines.value = state.active;
+  element('history').replaceChildren(...branch.events.slice(-25).reverse().map(event => {
+    const line = document.createElement('li');
+    line.textContent = `Day ${event.day} · ${event.world} · ${event.type.replaceAll('_', ' ')}`;
+    return line;
+  }));
+  drawMap(map, realm, position, host.alive);
+}
+
+async function perform(operation: () => Promise<void>) {
+  if (busy) return;
+  busy = true;
+  alert.textContent = '';
+  notice.textContent = '';
+  try {
+    await operation();
+    render();
+  } catch (error) {
+    alert.textContent = error instanceof Error ? error.message : String(error);
+  } finally {
+    busy = false;
+  }
+}
+
+async function persist(next: typeof state) {
+  revision = await (await database).save(slot, next, revision, recovered);
+  recovered = false;
+  state = next;
+}
+
+async function load(nextSlot: Slot) {
+  const loaded = await (await database).load(nextSlot);
+  slot = nextSlot;
+  revision = loaded?.revision ?? 0;
+  recovered = loaded?.recovered ?? false;
+  state = loaded?.state ?? create(1, destination.value);
+  if (recovered) notice.textContent = 'Recovered the previous save from backup.';
+  else notice.textContent = loaded ? 'Journey loaded.' : 'New journey started in the selected destination.';
+}
+
+function run(action: Command) {
+  void perform(async () => {
+    const next = command(state, action);
+    if (next !== state) await persist(next);
+  });
+}
+
+element('load').onclick = () => void perform(() => load(slotControl.value as Slot));
+element('save').onclick = () => void perform(async () => {
+  await persist(state);
+  notice.textContent = 'Journey saved.';
+});
+element('export').onclick = () => void perform(async () => {
+  const url = URL.createObjectURL(new Blob([await exportSave(state)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'infinity-journey.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+files.onchange = () => {
+  const file = files.files?.[0];
+  files.value = '';
+  if (!file || !confirm('Replace the loaded journey with this save?')) return;
+  void perform(async () => {
+    if (file.size > 10 * 1024 * 1024 + 128) throw new Error('Save export is too large');
+    await persist(await importSave(await file.text()));
+    notice.textContent = 'Journey imported.';
+  });
+};
+element('train').onclick = () => run({ type: 'train', days: 30 });
+element('advance').onclick = () => run({ type: 'advance', days: 90 });
+element('death').onclick = () => run({ type: 'reincarnate' });
+element('travel').onclick = () => run({ type: 'travel', world: destination.value });
+element('fork').onclick = () => run({ type: 'fork' });
+element('switch').onclick = () => run({ type: 'switch', id: timelines.value });
+help.onclick = () => run({ type: 'intervene', id: state.world + ':hero', action: 'help' });
+const directions = { ArrowUp: 'north', ArrowDown: 'south', ArrowLeft: 'west', ArrowRight: 'east' } as const;
+element('directions').onclick = ({ target }) => {
+  if (!(target instanceof HTMLButtonElement)) return;
+  const direction = target.dataset.direction as typeof directions[keyof typeof directions];
+  run({ type: 'move', direction });
+};
+document.addEventListener('keydown', event => {
+  if (event.target instanceof HTMLElement && event.target.closest('button,select,input,summary')) return;
+  if (!Object.hasOwn(directions, event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  run({ type: 'move', direction: directions[event.key as keyof typeof directions] });
+});
+
+render();
+void perform(async () => {
+  await load(slots[0]);
+  if (revision !== 0) return;
+  const legacy = localStorage.getItem('infinity-production-v1');
+  if (!legacy) return;
+  await persist(importLegacy(legacy));
+  notice.textContent = 'Imported the previous browser save into Journey 1.';
+});

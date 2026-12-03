@@ -1,8 +1,47 @@
-<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>INFINITY | Development console</title><style>body{background:#151a29;color:#eee;font:16px system-ui;max-width:900px;margin:30px auto;padding:16px}button,select{padding:10px;margin:4px}pre{white-space:pre-wrap;background:#222b40;padding:16px}h1{color:#c9afff}</style><h1>INFINITY</h1><p>Production foundation — developer console</p><select id="world"></select><button id="new">New game</button><button id="travel">Travel</button><button id="train">Train 30 days</button><button id="advance">Advance 90 days</button><button id="help">Help local protagonist</button><button id="fork">Fork timeline</button><button id="death">Reincarnate</button><select id="branch"></select><button id="switch">Switch timeline</button><p id="error" role="alert"></p><pre id="state"></pre><script type="module">
-import {create,command} from './engine.mjs';import {worlds} from './worlds.mjs';
-const $=id=>document.getElementById(id);for(const w of worlds)$('world').add(new Option(w.id,w.id));let s=create();try{const raw=localStorage.getItem('infinity-production-v1');if(raw)s=JSON.parse(raw)}catch{}
-function render(){const b=s.branches[s.active];$('branch').replaceChildren(...Object.keys(s.branches).map(k=>new Option(k,k)));$('branch').value=s.active;$('state').textContent=JSON.stringify({soul:s.soul,world:s.world,timeline:s.active,day:b.day,npcs:b.worlds[s.world].npcs,history:b.events.slice(-25)},null,2)}
-function run(c){try{const next=command(s,c);localStorage.setItem('infinity-production-v1',JSON.stringify(next));s=next;$('error').textContent='';render()}catch(e){$('error').textContent=e.message}}
-$('new').onclick=()=>{if(confirm('Replace current save?')){s=create(1,$('world').value);localStorage.setItem('infinity-production-v1',JSON.stringify(s));render()}};
-$('travel').onclick=()=>run({type:'travel',world:$('world').value});$('train').onclick=()=>run({type:'train',days:30});$('advance').onclick=()=>run({type:'advance',days:90});$('help').onclick=()=>run({type:'intervene',id:s.world+':hero',action:'help'});$('fork').onclick=()=>run({type:'fork'});$('death').onclick=()=>run({type:'reincarnate'});$('switch').onclick=()=>run({type:'switch',id:$('branch').value});render();
-</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>INFINITY · The Transmigrator</title>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="title">INFINITY · The Transmigrator</p>
+      <h1 id="realm"></h1>
+      <p id="status"></p>
+    </header>
+    <canvas id="map" width="544" height="320" aria-label="Settlement map. Use arrow keys or the direction buttons to walk."></canvas>
+    <p id="location" aria-live="polite"></p>
+    <div id="directions" class="controls" aria-label="Movement">
+      <button data-direction="north" aria-label="Walk north">↑</button>
+      <button data-direction="west" aria-label="Walk west">←</button>
+      <button data-direction="south" aria-label="Walk south">↓</button>
+      <button data-direction="east" aria-label="Walk east">→</button>
+    </div>
+    <section class="controls" aria-label="Journey">
+      <button id="help">Offer aid</button>
+      <button id="train">Train 30 days</button>
+      <button id="advance">Wait 90 days</button>
+      <button id="death">Reincarnate</button>
+      <label>Destination <select id="world"></select></label>
+      <button id="travel">Travel</button>
+      <label>Timeline <select id="branch"></select></label>
+      <button id="switch">Enter</button>
+      <button id="fork">Fork</button>
+    </section>
+    <section class="controls" aria-label="Saves">
+      <label>Save slot <select id="slot"></select></label>
+      <button id="load">Load slot</button>
+      <button id="save">Save</button>
+      <button id="export">Export</button>
+      <label class="upload">Import <input id="import" type="file" accept=".json,application/json"></label>
+    </section>
+    <p id="notice" role="status"></p>
+    <p id="error" role="alert"></p>
+    <details><summary>Timeline history</summary><ol id="history"></ol></details>
+  </main>
+  <script type="module" src="/apps/game/main.ts"></script>
+</body>
+</html>
