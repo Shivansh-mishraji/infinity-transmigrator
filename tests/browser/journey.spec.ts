@@ -103,3 +103,16 @@ test('relationship panel exposes a causal memory after reload and a fork keeps i
   await expect(page.locator('#residents')).toContainText('You · trust 0');
   await expect(page.locator('#residents')).not.toContainText('challenge · you');
 });
+
+test('a dependent is visible in the household after time passes and survives reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  await page.getByRole('button', { name: 'Offer aid' }).click();
+  await expect(page.locator('#history')).toContainText('help');
+  await page.getByRole('button', { name: 'Wait 10 years' }).click();
+  await expect(page.locator('#household')).toContainText('Nell Beck, age');
+  await page.reload();
+  await expect(page.locator('#household')).toContainText('in the care of Kael Ashford');
+  await page.getByRole('button', { name: 'Wait 10 years' }).click();
+  await expect(page.locator('#household')).toContainText('Nell Beck contributes provisions');
+});

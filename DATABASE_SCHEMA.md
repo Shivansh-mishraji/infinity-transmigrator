@@ -2,7 +2,7 @@
 
 IndexedDB database `infinity-transmigrator`, database version 1. Store `slots` has primary key `slot`; allowed UI keys are `journey-1`, `journey-2`, and `journey-3`. Each record contains the integer revision, current snapshot and optional preceding snapshot. A write compares the caller's revision and atomically rotates snapshots.
 
-A snapshot contains format version 1, JSON payload and SHA-256 over its UTF-8 bytes. The payload uses game schema version 4 and contains the global seed, sequence, active timeline and realm, soul progression and memories, and timelines. Each timeline contains ancestry, integer day, realm instances and event log. Realm instances currently contain the two authored NPC identities, their state, story stage, and optional walkable position.
+A snapshot contains format version 1, JSON payload and SHA-256 over its UTF-8 bytes. The payload uses game schema version 5 and contains the global seed, sequence, active timeline and realm, soul progression and memories, and timelines. Each timeline contains ancestry, integer day, realm instances and event log. Realm instances currently contain the two authored NPC identities, their state, story stage, and optional walkable position.
 
 The runtime schema in `packages/simulation/schema.ts` validates shape and timeline, NPC and causal references. Imports are size bounded. The loader tries the preceding snapshot if current validation fails. The browser validates and copies v0.1 localStorage JSON into an empty first slot. The original localStorage key is retained for recovery.
 
@@ -25,3 +25,8 @@ Version 3 initializes each existing NPC with seed-derived discipline and thrift,
 Each realm stores a social projection keyed by NPC ID. Each resident has directional ties toward the local peer and the player, a knowledge counter, and twelve recent personal memories. Memory entries store the event ID, counterpart, day, and interaction kind. Earlier interactions remain in the event ledger. A realm records the causal ID of its first shared household.
 
 Older saves replay their existing aid and challenge events to initialize the projection. Traits, activities, physical lives and legacy story trust are preserved. Validation checks participants and replays the projection against the timeline ledger. The IndexedDB store and portable envelope are unchanged.
+
+
+## Version 5 migration
+
+The household formation reference is unchanged. An optional dependent projection stores the admission event ID, admission day, current guardian, and adult status. Admission, guardian transfer, and adulthood are causal events. Validation rebuilds this projection and checks guardian identity, references and the earliest adulthood date. Reading a v4 household preserves formation and leaves admission to the live simulation.

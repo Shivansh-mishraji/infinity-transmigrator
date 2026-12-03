@@ -1351,3 +1351,10 @@ Partial delivery and the next implementation task are tracked in staging order i
 | REQ-11-022, REQ-11-023, REQ-11-028, REQ-11-031, REQ-11-046 | Shared work, disputes, knowledge transfer, mentoring, and relation-aware greetings | Wider cooperative opportunities, authored dialogue and formal disciple networks |
 | REQ-11-029, REQ-11-030 | Compatible residents can establish a shared household that changes work yields | Membership changes, children, parentage, and inheritance |
 | §21 | Replays v3 interventions into v4 relationships and rejects fabricated memory references | Incremental saves and release-scale validation |
+
+## Checkpoint 06 verification overlay
+
+| Requirement | Verified progress | Remaining acceptance |
+| --- | --- | --- |
+| REQ-11-029, REQ-11-030 | Timeline-local adoption, upkeep, guardian succession, adulthood and contributions | Independent adulthood, biological lineage, and household succession |
+| §§10 and 21 | Older household records retain formation. Admission and guardian history survive serialization and fork independently | Generalized resident identities and larger population saves |

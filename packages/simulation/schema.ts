@@ -1,3 +1,4 @@
+import { traceDependent } from '../families/household.ts';
 import { initialSocial, remember, socialSchema } from '../ai/social.ts';
 import { activitySchema, initialActivity } from '../ai/activity.ts';
 import { z } from 'zod';
@@ -17,7 +18,7 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(), partner: z.string().optional(),
@@ -31,7 +32,8 @@ const branch = z.object({
     position: z.object({ x: count, y: count }).refine(
       ({ x, y }) => isWalkable(x, y), 'Position is outside walkable terrain',
     ).optional(),
-    social: socialSchema.optional(), household: eventId.optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
+    social: socialSchema.optional(), household: eventId.optional(),
+    dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
   })),
 });
 const sharedState = z.object({ seed: z.number().int(), seq: count, active: branchId, world: realm,
@@ -134,7 +136,7 @@ function validateActivity(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyActivity = bodyState.extend({ version: z.literal(3) }).superRefine(validateActivity);
-const currentSchema = bodyState.extend({ version: z.literal(4) }).superRefine((state, ctx) => {
+function validateSocial(state: BodyState, ctx: z.RefinementCtx) {
   validateActivity(state, ctx);
   for (const timeline of Object.values(state.branches)) {
     const expected = socialHistory(timeline);
@@ -152,6 +154,29 @@ const currentSchema = bodyState.extend({ version: z.literal(4) }).superRefine((s
           incident.data.npc === incident.data.partner)) ||
           (['help', 'challenge'].includes(incident.type) && (!isResident(incident.data.npc) || incident.data.partner))) {
         ctx.addIssue({ code: 'custom', message: 'Invalid social event participants' });
+      }
+    }
+  }
+}
+
+const legacySocial = bodyState.extend({ version: z.literal(4) }).superRefine(validateSocial);
+const currentSchema = bodyState.extend({ version: z.literal(5) }).superRefine((state, ctx) => {
+  validateSocial(state, ctx);
+  for (const timeline of Object.values(state.branches)) {
+    for (const [realm, world] of Object.entries(timeline.worlds)) {
+      const events = timeline.events.filter(event => event.world === realm && event.type.startsWith('dependent_'));
+      const dependent = traceDependent(events, realm);
+      const roster = world.npcs.map(npc => npc.id);
+      const adoption = events[0];
+      const grown = events.filter(event => event.type === 'dependent_adult');
+      if (JSON.stringify(world.dependent) !== JSON.stringify(dependent) ||
+          (adoption && (adoption.type !== 'dependent_joined' || !world.household ||
+            !adoption.parents.includes(world.household) || !roster.includes(adoption.data.npc ?? '') ||
+            events.slice(1).some(event => event.type === 'dependent_joined' || !event.parents.includes(adoption.id) ||
+              (event.type === 'dependent_guardian' && event.data.npc !== 'community' &&
+                !roster.includes(event.data.npc ?? ''))) ||
+            grown.length > 1 || grown.some(event => event.day < adoption.day + 14 * 365)))) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid dependent and guardianship history' });
       }
     }
   }
@@ -179,7 +204,7 @@ function migrateSocial(state: BodyState): GameState {
       if (records[realm].household) world.household = records[realm].household;
     }
   }
-  return currentSchema.parse({ ...state, version: 4 });
+  return currentSchema.parse({ ...state, version: 5 });
 }
 
 function migrateActivity(state: BodyState): GameState {
@@ -206,6 +231,10 @@ export function parseGame(value: unknown): GameState {
   }
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 3) {
     return migrateSocial(legacyActivity.parse(value));
+  }
+  if (typeof value === 'object' && value !== null && 'version' in value && value.version === 4) {
+    const previous = legacySocial.parse(value);
+    return gameSchema.parse({ ...previous, version: 5 });
   }
   return gameSchema.parse(value);
 }

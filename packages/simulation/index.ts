@@ -1,3 +1,4 @@
+import { names } from '../families/household.ts';
 import { initialSocial, remember } from '../ai/social.ts';
 import { initialActivity, tickActivity } from '../ai/activity.ts';
 import { occupations } from '../../content/worlds/occupations.ts';
@@ -24,7 +25,7 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:4,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:5,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -161,6 +162,7 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
         npc.lastCause = event(state, timeline, definition.id, 'death', { npc: npc.id });
       }
     }
+    if (world.household && (training || birthday)) updateHousehold(state, timeline, definition.id, training);
     if (training && timeline.day % 60 === 0) meetResidents(state, timeline, definition.id, conditions);
     const arc = arcs[definition.id];
     if (world.stage >= arc.days.length || timeline.day < arc.days[world.stage]) continue;
@@ -245,4 +247,47 @@ function meetResidents(state: GameState, timeline: Timeline, realm: string,
   event(state, timeline, realm, 'shared_work', {
     ...participants, summary: `${first.name} and ${second.name} earn provisions on a shared shift.`,
   }, parents);
+}
+
+function updateHousehold(state: GameState, timeline: Timeline, realm: string, workingMonth: boolean) {
+  const world = timeline.worlds[realm];
+  const household = world.household!;
+  const name = names[realm];
+  const living = world.npcs.filter(npc => npc.alive && npc.activity);
+  const dependent = world.dependent;
+  if (!dependent) {
+    const formation = timeline.events.findLast(incident => incident.id === household);
+    if (!workingMonth || living.length !== 2 ||
+        living.some(npc => npc.activity!.provisions < 3) ||
+        !formation || timeline.day < formation.day + 180) return;
+    for (const npc of living) npc.activity!.provisions -= 2;
+    const guardian = living[0].id;
+    const id = event(state, timeline, realm, 'dependent_joined', {
+      npc: guardian, summary: `${name} joins the household at age two.`,
+    }, [household]);
+    world.dependent = { id, guardian, admitted: timeline.day, adult: false };
+    return;
+  }
+  if (!dependent.adult && timeline.day >= dependent.admitted + 14 * 365) {
+    dependent.adult = true;
+    event(state, timeline, realm, 'dependent_adult', {
+      summary: `${name} reaches adulthood and begins provisioning work.`,
+    }, [dependent.id]);
+  }
+  if (!dependent.adult && dependent.guardian !== 'community' &&
+      !living.some(npc => npc.id === dependent.guardian)) {
+    const cause = world.npcs.find(npc => npc.id === dependent.guardian)?.lastCause;
+    dependent.guardian = living[0]?.id ?? 'community';
+    event(state, timeline, realm, 'dependent_guardian', {
+      npc: dependent.guardian,
+      summary: living.length ? `${living[0].name} becomes guardian to ${name}.` :
+        `The settlement assumes guardianship of ${name}.`,
+    }, cause ? [dependent.id, cause] : [dependent.id]);
+  }
+  const guardian = living.find(npc => npc.id === dependent.guardian) ?? living[0];
+  // Debit care from the guardian and credit adult work to the surviving household.
+  if (workingMonth && guardian?.activity) {
+    guardian.activity.provisions = Math.min(12, Math.max(0,
+      guardian.activity.provisions + (dependent.adult ? 1 : -1)));
+  }
 }

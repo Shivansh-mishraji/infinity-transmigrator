@@ -31,3 +31,9 @@ See the checkpoint verification below for actual outcomes. The checked-in workfl
 - Type checking and the production build passed on Node 24 in the Cloud workspace.
 - All 28 Node tests passed, including v3 migration, false memory reference rejection, deterministic relationship divergence, shared household formation and directional mentorship.
 - All 5 Chromium tests passed. The relationship panel showed the correct causal memory after a full reload and after switching between timelines.
+
+## Checkpoint 06 verification
+
+- All 31 Node tests and all 6 Chromium tests passed. Type checking and production build succeeded.
+- New checks cover adoption, replay across time batches, transfer to a surviving resident and then to community care, adulthood, fork isolation, save round-trip, migration and fabricated guardian rejection.
+- The preceding social increment passed the hosted Node 22 and 24 verification matrix.

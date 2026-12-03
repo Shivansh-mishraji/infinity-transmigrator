@@ -1,3 +1,4 @@
+import { names } from '../../packages/families/household.ts';
 import { localGreeting } from '../../packages/ai/dialogue.ts';
 import { occupations } from '../../content/worlds/occupations.ts';
 import './style.css';
@@ -69,6 +70,12 @@ function render() {
   const household = element('household');
   household.hidden = !instance.household;
   household.textContent = `Shared household · ${instance.npcs.map(npc => npc.name).join(' and ')}`;
+  const child = instance.dependent;
+  if (child) {
+    const guardian = instance.npcs.find(npc => npc.id === child.guardian)?.name ?? 'the settlement';
+    household.textContent += child.adult ? ` · ${names[state.world]} contributes provisions` :
+      ` · ${names[state.world]}, age ${2 + Math.floor((branch.day - child.admitted) / 365)}, in the care of ${guardian}`;
+  }
   element('residents').replaceChildren(...instance.npcs.map((resident, index) => {
     const item = document.createElement('li');
     const name = document.createElement('strong');
