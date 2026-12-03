@@ -23,6 +23,18 @@
       <button data-direction="south" aria-label="Walk south">↓</button>
       <button data-direction="east" aria-label="Walk east">→</button>
     </div>
+    <section class="controls" aria-label="Alderwake Wood">
+      <p id="encounter-status" role="status" hidden></p>
+      <button id="woods-enter">Enter Alderwake Wood</button>
+      <button id="woods-leave" hidden>Return to Vesper Hollow</button>
+      <button id="woods-attack" hidden>Attack</button>
+      <button id="woods-guard" hidden>Guard</button>
+      <button id="woods-loot" hidden>Recover archive seal</button>
+      <button id="woods-forage" hidden>Gather balm</button>
+      <button id="woods-heal" hidden>Use balm</button>
+      <button id="woods-report" hidden>Show Kael the seal</button>
+      <button id="woods-rest" hidden>Rest at the warehouse</button>
+    </section>
     <section class="controls" aria-label="Journey">
       <button id="talk">Talk</button>
       <button id="help">Offer aid</button>
@@ -50,7 +62,7 @@
     <p id="notice" role="status"></p>
     <p id="error" role="alert"></p>
     <div id="realm-records">
-    <details open><summary>Inventory and warehouse</summary>
+    <details id="settlement-inventory" open><summary>Inventory and warehouse</summary>
       <p id="inventory-status"></p>
       <p id="farm-status"></p>
       <button id="farm">Work the Vesper fields</button>

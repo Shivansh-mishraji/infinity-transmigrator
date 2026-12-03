@@ -55,7 +55,7 @@ test('v2 migration preserves accumulated skill and resets only previously untrac
   }
   const payload = JSON.stringify(old);
   const migrated = importLegacy(payload);
-  assert.equal(migrated.version, 10);
+  assert.equal(migrated.version, 11);
   assert.equal(migrated.branches.root.worlds.arcane.npcs[0].skill, state.branches.root.worlds.arcane.npcs[0].skill);
   assert.equal(migrated.branches.root.worlds.arcane.npcs[0].activity.last, undefined);
   assert.deepEqual(migrated, importLegacy(payload));

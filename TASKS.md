@@ -1393,3 +1393,9 @@ Partial delivery and the next implementation task are tracked in staging order i
 - Arcane §4 and §23 browser milestone: manifest-limited destination list, old realm save preservation and local reincarnation verified.
 - Arcane §§10–14 and §§19–20 village milestone: Vesper terrain, contextual farm work and Arcane wage accounting verified. Tool, trade and production chain acceptance remain open.
 - §21 persistence: v9 migration retains former inventories and other realms. Legacy Arcane positions blocked by the authored geometry resolve to spawn.
+
+## Checkpoints 11–12 Arcane verification
+
+- Inventory, equipment and gathering: one finite-material recipe, unique body-owned tool, mass, storage, equipment, wear and repair verified. Generic jobs, external ownership and estates remain open.
+- Exploration and combat: connected Alderwake map, persistent resources, fixed-step melee, guard, retreat, health recovery and reincarnation from lethal damage verified.
+- Story: one recoverable archive seal and causal report affects Kael's accord trust. More authored arcs and quest outcomes remain open.

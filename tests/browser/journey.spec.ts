@@ -202,3 +202,32 @@ test('craft and equip a unique drawknife, then extract two lengths with one acti
   await page.reload();
   await expect(page.locator('#tool-status')).toContainText('Condition 2 / 3');
 });
+
+test('explore Alderwake, defeat its husk, recover evidence and return after reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  const walk = async (dir: string, x: number, y: number) => {
+    await page.getByRole('button', { name: 'Walk ' + dir }).click();
+    await expect(page.locator('#location')).toContainText(`Position ${x}, ${y}.`);
+  };
+  await walk('north', 9, 5);
+  for (let x = 10; x <= 15; x++) await walk('east', x, 5);
+  await walk('south', 15, 6);
+  await page.getByRole('button', { name: 'Enter Alderwake Wood' }).click();
+  await expect(page.locator('#realm')).toContainText('Alderwake Wood');
+  for (let x = 4; x <= 6; x++) await walk('east', x, 6);
+  await expect(page.locator('#encounter-status')).toContainText('Preparing strike');
+  const attack = page.getByRole('button', { name: 'Attack', exact: true });
+  for (const health of [11, 8, 5, 2, 0]) {
+    await attack.click();
+    await expect(page.locator('#encounter-status')).toContainText(`Bramble husk ${health}/14`);
+  }
+  await page.getByRole('button', { name: 'Recover archive seal' }).click();
+  await expect(page.locator('#history')).toContainText('Recovered a brass archive seal');
+  await page.reload();
+  await expect(page.locator('#encounter-status')).toContainText('Defeated');
+  await expect(page.getByRole('button', { name: 'Recover archive seal' })).toBeDisabled();
+  for (let x = 5; x >= 3; x--) await walk('west', x, 6);
+  await page.getByRole('button', { name: 'Return to Vesper Hollow' }).click();
+  await expect(page.locator('#realm')).toContainText('Vesper Hollow');
+});

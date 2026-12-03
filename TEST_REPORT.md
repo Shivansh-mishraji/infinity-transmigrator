@@ -65,3 +65,7 @@ See the checkpoint verification below for actual outcomes. The checked-in workfl
 ## Checkpoint 11 drawknife
 
 TypeScript, production build, 49 Node tests and 11 Chromium tests passed locally. The new journey crafts and equips a drawknife and proves a doubled extraction and persisted wear after reload. Node tests also cover breakage, repair, warehouse custody, fork isolation and v9 migration.
+
+## Checkpoint 12 Alderwake Wood
+
+Strict TypeScript, the production build, 52 Node tests and 12 Chromium tests passed. The browser walk reaches the woods, completes a timed fight, claims the seal once, reloads and returns to Vesper Hollow. Node tests cover cooldowns, guarding, fixed step resolution, combat death, reincarnation, branch isolation and reporting the archive seal.

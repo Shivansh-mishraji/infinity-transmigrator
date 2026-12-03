@@ -1,6 +1,7 @@
+import { balmPatch, combatStepMs, distance, enemyName, villageGate, woodlandGate } from '../../packages/combat/woodland.ts';
 import { isActiveRealm } from '../../content/worlds/availability.ts';
 import { farm } from '../../content/worlds/terrain.ts';
-import { facility, items, mass, toolDefinition, toolMass, type ToolOperation, packLimitGrams, workSite, type Item, type Operation } from '../../packages/resources/inventory.ts';
+import { facility, items, mass, toolDefinition, toolMass, activeTool, type ToolOperation, packLimitGrams, workSite, type Item, type Operation } from '../../packages/resources/inventory.ts';
 import { names } from '../../packages/families/household.ts';
 import { localGreeting } from '../../packages/ai/dialogue.ts';
 import { occupations } from '../../content/worlds/occupations.ts';
@@ -128,17 +129,20 @@ function render() {
   const branch = state.branches[state.active];
   const instance = branch.worlds[state.world];
   const host = instance.npcs[0];
-  const position = instance.position ?? spawn;
-  const realm = worlds.findIndex(world => world.id === state.world);
-  const adjacent = Math.abs(position.x - meeting.x) + Math.abs(position.y - meeting.y) <= 1;
-  element('realm').textContent = worlds[realm].title;
-  if (state.world === 'arcane') element('realm').textContent += ' · Vesper Hollow';
-  element('status').textContent = `Day ${branch.day} · Life ${state.soul.life} · Soul XP ${state.soul.xp}`;
-  element('location').textContent = `Position ${position.x + 1}, ${position.y + 1}. ` + (host.alive
-    ? adjacent ? `${host.name} is within speaking distance.` : `${host.name} awaits by the pool.`
-    : `${host.name} has died.`);
   const body = currentLife(state);
   const adult = embodiedAdult(state);
+  const woods = instance.woodland;
+  const inWoods = woods?.visitor === body.number;
+  const fighter = woods?.fighters[body.number];
+  const position = inWoods ? woods!.position : instance.position ?? spawn;
+  const realm = worlds.findIndex(world => world.id === state.world);
+  const adjacent = !inWoods && distance(position, meeting) <= 1;
+  element('realm').textContent = worlds[realm].title;
+  if (state.world === 'arcane') element('realm').textContent += inWoods ? ' · Alderwake Wood' : ' · Vesper Hollow';
+  element('status').textContent = `Day ${branch.day} · Life ${state.soul.life} · Soul XP ${state.soul.xp}`;
+  element('location').textContent = `Position ${position.x + 1}, ${position.y + 1}. ` + (inWoods
+    ? 'West trail: 3, 6. Balm patch: 7, 8.'
+    : host.alive ? adjacent ? `${host.name} is within speaking distance.` : `${host.name} awaits by the pool.` : `${host.name} has died.`);
   const age = Math.floor(body.ageDays / daysPerYear);
   element('body').textContent = body.death ? 'Disembodied soul · Choose your next life.' :
     `${origins[body.world].birthplace} · Age ${age} · Physical strength ${body.strength}`;
@@ -146,10 +150,40 @@ function render() {
   talk.disabled = help.disabled;
   element<HTMLButtonElement>('challenge').disabled = help.disabled;
   dialogue.hidden = true;
-  element<HTMLButtonElement>('train').disabled = !adult;
+  element<HTMLButtonElement>('train').disabled = !adult || inWoods;
+  element<HTMLButtonElement>('advance').disabled = inWoods;
+  element<HTMLButtonElement>('years').disabled = inWoods;
   element<HTMLButtonElement>('death').disabled = !body.death;
   for (const button of element('directions').querySelectorAll('button')) button.disabled = !adult;
   renderVessel();
+  element('settlement-inventory').hidden = inWoods;
+  const combatStatus = element('encounter-status');
+  combatStatus.hidden = !inWoods;
+  if (inWoods && woods && fighter) {
+    const condition = woods.enemy.health === 0 ? 'Defeated' : woods.enemy.windup ? 'Preparing strike' :
+      woods.enemy.cooldown ? 'Recovering' : 'Alert';
+    const wielded = instance.inventory && activeTool(instance.inventory, body.number) ? 'Drawknife' : 'Unarmed';
+    combatStatus.textContent = `Health ${fighter.health}/20 · Stamina ${fighter.stamina}/10 · ${wielded} · Balm ${fighter.balm} · ${enemyName} ${woods.enemy.health}/14 · ${condition}`;
+  }
+  const gate = element<HTMLButtonElement>('woods-enter');
+  gate.hidden = inWoods || state.world !== 'arcane';
+  gate.disabled = !adult || distance(position, villageGate) !== 0;
+  const actions = {
+    leave: inWoods && distance(position, woodlandGate) === 0,
+    attack: inWoods && Boolean(woods?.enemy.health) && !fighter?.swing && !fighter?.cooldown && (fighter?.stamina ?? 0) >= 3,
+    guard: inWoods && Boolean(woods?.enemy.health) && !fighter?.guard && !fighter?.swing && (fighter?.stamina ?? 0) >= 2,
+    loot: inWoods && Boolean(woods && woods.enemy.health === 0 && !woods.loot && distance(position, woods.enemy) <= 1),
+    forage: inWoods && distance(position, balmPatch) === 0 && Boolean(woods?.herbs),
+    heal: inWoods && Boolean(fighter && fighter.balm && fighter.health < 20),
+  };
+  for (const [action, allowed] of Object.entries(actions)) {
+    const button = element<HTMLButtonElement>('woods-' + action);
+    button.hidden = !inWoods;
+    button.disabled = !adult || !allowed;
+  }
+  element('woods-report').hidden = inWoods || !adjacent || !host.alive || woods?.loot !== body.number ||
+    branch.events.some(event => event.type === 'woodland_report');
+  element('woods-rest').hidden = inWoods || !adult || distance(position, facility) !== 0 || !fighter || fighter.health === 20;
   const household = element('household');
   household.hidden = !instance.household;
   household.textContent = `Shared household · ${instance.npcs.map(npc => npc.name).join(' and ')}`;
@@ -277,7 +311,7 @@ function render() {
     }
     return line;
   }));
-  drawMap(map, realm, state.world, position, host.alive, adult);
+  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods ? woods : undefined);
 }
 
 async function perform(operation: () => Promise<void>) {
@@ -357,6 +391,15 @@ for (const operation of operations) {
     item: operation === 'craft' ? 'brace' : inventoryItem.value as Item,
   });
 }
+for (const action of ['enter', 'leave', 'attack', 'guard', 'loot', 'rest', 'forage', 'heal', 'report'] as const) {
+  element('woods-' + action).onclick = () => run({ type: 'woodland', action });
+}
+window.setInterval(() => {
+  if (document.hidden || state.world !== 'arcane' || currentLife(state).death) return;
+  if (state.branches[state.active].worlds.arcane.woodland?.visitor === state.soul.life) {
+    run({ type: 'woodland', action: 'tick' });
+  }
+}, combatStepMs);
 element('farm').onclick = () => run({ type: 'farm' });
 element('train').onclick = () => run({ type: 'train', days: 30 });
 element('advance').onclick = () => run({ type: 'advance', days: 90 });

@@ -1,18 +1,20 @@
+import { balmPatch, distance, initialFighter, initialWoodland, startGuard, startSwing, stepWoodland, villageGate, woodlandGate, woodlandWalkable } from '../combat/woodland.ts';
 import { harvest, initialGranary, payRations, wagesFrom, type Wage } from '../resources/granary.ts';
-import { facility, handleTool, initialInventory, itemId, toolOperation, provisionChange, transact, transferProvisions, workSite, type Item, type Operation, type ToolOperation } from '../resources/inventory.ts';
+import { activeTool, facility, handleTool, initialInventory, itemId, toolOperation, provisionChange, transact, transferProvisions, workSite, type Item, type Operation, type ToolOperation } from '../resources/inventory.ts';
 import { emptyPopulation, tickPopulation } from '../families/population.ts';
 import { promote, workResident } from '../families/resident.ts';
 import { names } from '../families/household.ts';
 import { initialSocial, remember } from '../ai/social.ts';
 import { initialActivity, tickActivity } from '../ai/activity.ts';
 import { occupations } from '../../content/worlds/occupations.ts';
-import { farm, realmWalkable, spawn } from '../../content/worlds/terrain.ts';
+import { farm, meeting, realmWalkable, spawn } from '../../content/worlds/terrain.ts';
 import { arcs } from '../../content/worlds/stories.ts';
 import { worlds } from '../../content/worlds/index.ts';
 import { adulthood, currentLife, embodiedAdult, makeLife, vesselEligibility } from '../souls/index.ts';
 import type { GameState, Timeline, GameEvent } from './schema.ts';
 
 export type Command =
+  | { type: 'woodland'; action: 'enter' | 'leave' | 'attack' | 'guard' | 'tick' | 'loot' | 'rest' | 'forage' | 'heal' | 'report' }
   | { type: 'tool'; operation: ToolOperation; id?: string }
   | { type: 'farm' }
   | { type: 'resource'; operation: Operation; item: Item }
@@ -32,7 +34,7 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:10,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:11,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(), ...(w.id === 'arcane' ? { granary: initialGranary(), farmPouches: {} } : {}),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -45,10 +47,106 @@ function event(s: GameState, b: Timeline, world: string, type: GameEvent["type"]
 export function command(input: GameState, c: Command): GameState {
  const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
  const body = currentLife(s);
- if ((c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
+ if ((c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
    fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
  }
+ const inWoods = w.woodland?.visitor === body.number;
+ if (inWoods && !['woodland', 'move', 'fork', 'switch'].includes(c.type)) fail('Return to Vesper Hollow first');
  switch(c.type){
+ case "woodland": {
+   if (s.world !== 'arcane') fail('The woodland lies beyond Vesper Hollow');
+   const position = w.position ?? spawn;
+   if (c.action === 'enter') {
+     if (inWoods || distance(position, villageGate) !== 0) fail('Enter at the east gate');
+     if (!w.woodland) {
+       w.woodland = initialWoodland();
+       event(s, b, s.world, 'woodland_discovered', {
+         life: body.number, summary: 'The east trail leads to Alderwake Wood.',
+       });
+     }
+     w.woodland.visitor = body.number;
+     w.woodland.position = { ...woodlandGate };
+     const fighter = w.woodland.fighters[body.number] ??= initialFighter();
+     fighter.swing = 0;
+     fighter.guard = 0;
+     break;
+   }
+   const woods = w.woodland;
+   const player = woods?.fighters[body.number];
+   if (c.action === 'rest') {
+     if (inWoods || distance(position, facility) !== 0 || !player || player.health === 20) fail('Rest at the warehouse after an injury');
+     if (body.lifespan - body.ageDays <= 3) fail('The body cannot finish resting');
+     advance(s, 3);
+     Object.assign(player, initialFighter(), { balm: player.balm });
+     break;
+   }
+   if (c.action === 'report') {
+     const host = w.npcs[0];
+     const loot = b.events.findLast(incident => incident.type === 'woodland_loot');
+     if (inWoods || distance(position, meeting) > 1 || !host.alive || woods?.loot !== body.number ||
+         !loot || b.events.some(incident => incident.type === 'woodland_report')) fail('Bring the archive seal to Kael');
+     host.trust += 30;
+     host.lastCause = event(s, b, s.world, 'woodland_report', {
+       life: body.number, npc: host.id, summary: 'Kael recognized the drowned archive seal and agreed to share the evidence.',
+     }, [loot.id]);
+     break;
+   }
+   if (!woods || !inWoods || !player) fail('Enter Alderwake Wood first');
+   if (c.action === 'leave') {
+     if (distance(woods.position, woodlandGate) !== 0) fail('Return to the west trail to leave');
+     delete woods.visitor;
+     player.swing = 0;
+     player.guard = 0;
+     break;
+   }
+   if (c.action === 'attack') {
+     if (woods.enemy.health === 0 || !startSwing(player)) return input;
+     break;
+   }
+   if (c.action === 'guard') {
+     if (woods.enemy.health === 0 || !startGuard(player)) return input;
+     break;
+   }
+   if (c.action === 'loot') {
+     if (woods.enemy.health > 0 || woods.loot || distance(woods.position, woods.enemy) > 1) fail('Approach the defeated husk to recover its evidence');
+     const victory = b.events.findLast(incident => incident.type === 'woodland_victory');
+     if (!victory) fail('Missing encounter history');
+     woods.loot = body.number;
+     event(s, b, s.world, 'woodland_loot', { life: body.number, summary: 'Recovered a brass archive seal from the husk.' }, [victory.id]);
+     break;
+   }
+   if (c.action === 'forage') {
+     if (distance(woods.position, balmPatch) !== 0 || woods.herbs === 0) fail('No balm available at this spot');
+     woods.herbs--;
+     player.balm++;
+     event(s, b, s.world, 'woodland_gather', { life: body.number, summary: 'Gathered one woodland balm leaf.' });
+     break;
+   }
+   if (c.action === 'heal') {
+     if (!player.balm || player.health === 20) fail('Healing needs a balm leaf and an injury');
+     player.balm--;
+     player.health = Math.min(20, player.health + 5);
+     event(s, b, s.world, 'woodland_heal', { life: body.number, summary: 'Used woodland balm to treat an injury.' });
+     break;
+   }
+   if (c.action !== 'tick') fail('Unknown woodland action');
+   if (!player.swing && !player.guard && !player.cooldown && player.stamina === 10 &&
+       (woods.enemy.health === 0 || (distance(woods.position, woods.enemy) > 5 && !woods.enemy.windup))) return input;
+   const result = stepWoodland(woods, player, body.strength, Boolean(w.inventory && activeTool(w.inventory, body.number)));
+   if (result.defeated) event(s, b, s.world, 'woodland_victory', {
+     life: body.number, summary: 'The Bramble husk fell. Its archive seal can be recovered.',
+   }, b.events.filter(incident => incident.type === 'woodland_discovered').slice(-1).map(incident => incident.id));
+   if (result.died) {
+     delete woods.visitor;
+     body.deathCause = 'combat';
+     body.death = {
+       branch: b.id, day: b.day,
+       event: event(s, b, s.world, 'body_death', { life: body.number, summary: 'Fell to the Bramble husk.' }),
+     };
+     s.soul.memories.push({ branch: b.id, world: s.world, day: b.day });
+   }
+   break;
+ }
  case "tool": {
    if (s.world !== 'arcane' || !w.inventory || !toolOperation.safeParse(c.operation).success) fail('Unknown tool action');
    const position = w.position ?? spawn;
@@ -93,9 +191,15 @@ export function command(input: GameState, c: Command): GameState {
  case "move": {
    if (!Object.hasOwn(directions, c.direction)) fail("Unknown direction");
    const [dx, dy] = directions[c.direction];
-   const position = w.position ?? spawn;
+   const position = inWoods ? w.woodland!.position : w.position ?? spawn;
    const x = position.x + dx;
    const y = position.y + dy;
+   if (inWoods) {
+     const woods = w.woodland!;
+     if (!woodlandWalkable(x, y) || (woods.enemy.health > 0 && distance({ x, y }, woods.enemy) === 0)) return input;
+     woods.position = { x, y };
+     break;
+   }
    if (!realmWalkable(s.world, x, y)) return input;
    w.position = { x, y };
    break;

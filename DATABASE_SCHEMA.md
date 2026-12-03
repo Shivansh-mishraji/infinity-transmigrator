@@ -2,7 +2,7 @@
 
 IndexedDB database `infinity-transmigrator`, database version 1. Store `slots` has primary key `slot`; allowed UI keys are `journey-1`, `journey-2`, and `journey-3`. Each record contains the integer revision, current snapshot and optional preceding snapshot. A write compares the caller's revision and atomically rotates snapshots.
 
-A snapshot contains format version 1, JSON payload and SHA-256 over its UTF-8 bytes. The payload uses game schema version 9 and contains the global seed, sequence, active timeline and realm, soul progression and memories, and timelines. Each timeline contains ancestry, integer day, realm instances and event log. Realm instances currently contain the two authored NPC identities, their state, story stage, and optional walkable position.
+A snapshot contains format version 1, JSON payload and SHA-256 over its UTF-8 bytes. The payload uses game schema version 11 and contains the global seed, sequence, active timeline and realm, soul progression and memories, and timelines. Each timeline contains ancestry, integer day, realm instances and event log. Realm instances currently contain the two authored NPC identities, their state, story stage, and optional walkable position.
 
 The runtime schema in `packages/simulation/schema.ts` validates shape and timeline, NPC and causal references. Imports are size bounded. The loader tries the preceding snapshot if current validation fails. The browser validates and copies v0.1 localStorage JSON into an empty first slot. The original localStorage key is retained for recovery.
 
@@ -55,3 +55,9 @@ Each resource event records operation, item, physical life and site coordinates.
 ## Version 9 migration
 
 Each Arcane instance gains a granary with 24 opening rations, capacity 60, and cumulative harvest and payment counters. Stock equals opening rations plus harvested rations minus paid rations. Each Arcane farm pouch is keyed to the physical life within its branch and reconstructible from causal farm shifts. Earlier provision and material balances are unchanged. Arcane positions that were valid in v8 but are obstructed in Vesper Hollow resolve to the archive courtyard. Other realms retain their terrain and save data.
+
+## Versions 10 and 11
+
+Tool instances use their crafting event ID. The realm inventory stores owning physical life, custody, durability and equipment state. Replay of tool and resource events checks ingredients, pack mass, ownership and wear. Revision 10 is accepted and upgraded without reconstructing unvisited areas.
+
+Alderwake stores the optional visitor, tile position, per-life health, stamina, balm, strike timers and guard. Its enemy state, defeated status, finite balm and unique loot receipt stay with the timeline. Causal records link the first discovery, victory, evidence and report. Combat death is explicit and may precede natural lifespan expiry.

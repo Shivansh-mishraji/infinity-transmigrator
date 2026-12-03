@@ -27,3 +27,5 @@ The resource package validates two-sided quantity moves and owns pack, locker an
 The product is developed vertically in the release order listed in FUTURE_REALMS.md. The production browser entry point uses a validated availability manifest. Future realm simulation and saved state remain supported, with unreleased environments hidden in production. Developer mode can exercise them from the Vite development server.
 
 Arcane's authored terrain supplies collision and Canvas rendering. The monthly staffed harvest deposits finite stock into the granary. The existing scheduler serializes wage draws from that same stock. NPCs and farm shifts use checked transfers, and the saved granary reconciles opening stock with harvested stock and payments.
+
+Alderwake's simulation is separate from Canvas rendering. A visible browser session submits a discrete 250 ms combat step while visiting. Busy saves can delay steps; it does not catch up from wall time or progress in a hidden tab. Attacks check reach at impact. Accelerated training and other calendar actions require returning to Vesper Hollow. Rest advances the calendar by three days.

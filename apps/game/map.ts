@@ -1,3 +1,4 @@
+import { balmPatch, villageGate, woodlandGate, woodlandTerrain, type Woodland } from '../../packages/combat/woodland.ts';
 import { deposits, facility } from '../../packages/resources/inventory.ts';
 import { farm, meeting, realmTerrain } from '../../content/worlds/terrain.ts';
 
@@ -13,11 +14,11 @@ const palettes = [
 const tile = 32;
 
 export function drawMap(canvas: HTMLCanvasElement, realm: number, world: string,
-  position: { x: number; y: number }, hostPresent: boolean, adult: boolean) {
+  position: { x: number; y: number }, hostPresent: boolean, adult: boolean, woods?: Woodland) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const [ground, wall, water] = palettes[realm];
-  for (const [y, row] of realmTerrain(world).entries()) {
+  const [ground, wall, water] = woods ? ['#283b22', '#152c1a', '#385c71'] : palettes[realm];
+  for (const [y, row] of (woods ? woodlandTerrain : realmTerrain(world)).entries()) {
     for (const [x, cell] of Array.from(row).entries()) {
       ctx.fillStyle = cell === '#' ? wall : cell === '~' ? water : ground;
       ctx.fillRect(x * tile, y * tile, tile, tile);
@@ -25,6 +26,12 @@ export function drawMap(canvas: HTMLCanvasElement, realm: number, world: string,
       ctx.fillRect(x * tile + 1, y * tile + 1, tile - 2, tile - 2);
       ctx.fillStyle = cell === '~' ? '#c4e2e84d' : '#101a1840';
       ctx.fillRect(x * tile + 5, y * tile + 8, cell === '~' ? 14 : 4, 2);
+      if (woods && cell === '#') {
+        ctx.fillStyle = '#415b33';
+        ctx.fillRect(x * tile + 5, y * tile + 4, 21, 15);
+        ctx.fillStyle = '#654f33';
+        ctx.fillRect(x * tile + 13, y * tile + 18, 5, 9);
+      }
     }
   }
   function figure(x: number, y: number, cloak: string) {
@@ -34,6 +41,28 @@ export function drawMap(canvas: HTMLCanvasElement, realm: number, world: string,
     ctx!.fillRect(x * tile + 10, y * tile + 14, 12, 10);
     ctx!.fillStyle = '#e2c4a1';
     ctx!.fillRect(x * tile + 12, y * tile + 7, 8, 8);
+  }
+  if (woods) {
+    const { enemy } = woods;
+    ctx.fillStyle = '#cfab79';
+    ctx.fillRect(woodlandGate.x * tile + 6, woodlandGate.y * tile + 25, 20, 4);
+    if (woods.herbs > 0) {
+      ctx.fillStyle = '#cca4e4';
+      ctx.fillRect(balmPatch.x * tile + 9, balmPatch.y * tile + 9, 14, 14);
+    }
+    ctx.fillStyle = enemy.health === 0 ? '#665c4d' : enemy.windup ? '#f3a15d' : '#b27655';
+    ctx.fillRect(enemy.x * tile + 8, enemy.y * tile + 8, 16, 17);
+    if (enemy.windup) {
+      ctx.strokeStyle = '#ffc182';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(enemy.x * tile + 2, enemy.y * tile + 2, 28, 28);
+    }
+    if (adult) figure(position.x, position.y, '#8edac4');
+    return;
+  }
+  if (world === 'arcane') {
+    ctx.fillStyle = '#cfab79';
+    ctx.fillRect(villageGate.x * tile + 5, villageGate.y * tile + 25, 22, 4);
   }
   for (const [point, color] of [[deposits.timber, '#dda568'], [deposits.stone, '#b3d8e2'], [facility, '#e6c85f']] as const) {
     ctx.fillStyle = color;

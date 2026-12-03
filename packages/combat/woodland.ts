@@ -1,0 +1,90 @@
+import { z } from 'zod';
+
+export const woodlandTerrain = [
+  '#################',
+  '##..#...#......##',
+  '#...#..........##',
+  '#.......#......##',
+  '###.##.........##',
+  '#...............#',
+  '#....#.........##',
+  '#.#.....#..#...##',
+  '##....#.....#####',
+  '#################',
+];
+export const villageGate = { x: 14, y: 5 };
+export const woodlandGate = { x: 2, y: 5 };
+export const balmPatch = { x: 6, y: 7 };
+export const combatStepMs = 250;
+export const enemyName = 'Bramble husk';
+const count = z.number().int().nonnegative();
+const point = z.object({ x: count, y: count });
+const fighter = z.object({
+  balm: count.max(3), health: count.max(20), stamina: count.max(10), swing: count.max(2), cooldown: count.max(3), guard: count.max(3),
+});
+export const woodlandSchema = z.object({
+  visitor: z.number().int().positive().optional(),
+  position: point,
+  fighters: z.record(z.string().regex(/^[1-9]\d*$/), fighter),
+  enemy: point.extend({ health: count.max(14), windup: count.max(3), cooldown: count.max(4) }),
+  loot: z.number().int().positive().optional(), herbs: count.max(3),
+});
+export type Woodland = z.infer<typeof woodlandSchema>;
+export type Fighter = z.infer<typeof fighter>;
+type Point = z.infer<typeof point>;
+
+export const initialFighter = (): Fighter => ({ balm: 0, health: 20, stamina: 10, swing: 0, cooldown: 0, guard: 0 });
+export const initialWoodland = (): Woodland => ({
+  position: { ...woodlandGate }, herbs: 3, fighters: {}, enemy: { x: 10, y: 5, health: 14, windup: 0, cooldown: 0 },
+});
+export const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+export const woodlandWalkable = (x: number, y: number) => woodlandTerrain[y]?.[x] === '.';
+
+export function startSwing(player: Fighter) {
+  if (player.swing || player.cooldown || player.stamina < 3) return false;
+  player.stamina -= 3;
+  player.swing = 2;
+  return true;
+}
+
+export function startGuard(player: Fighter) {
+  if (player.guard || player.stamina < 2 || player.swing) return false;
+  player.stamina -= 2;
+  player.guard = 3;
+  return true;
+}
+
+// One authoritative step. Outcomes depend on positions at impact, never on frame count.
+export function stepWoodland(woods: Woodland, player: Fighter, strength: number, equipped: boolean) {
+  const enemy = woods.enemy;
+  const gap = distance(woods.position, enemy);
+  const beforeEnemy = enemy.health;
+  const beforePlayer = player.health;
+  if (player.cooldown) player.cooldown--;
+  if (player.swing && --player.swing === 0) {
+    player.cooldown = 3;
+    if (gap === 1) enemy.health = Math.max(0, enemy.health - (equipped ? 5 : 3) - Math.min(2, Math.floor(strength / 20)));
+  }
+  const guarded = player.guard > 0;
+  if (player.guard) player.guard--;
+  if (!guarded && !player.swing) player.stamina = Math.min(10, player.stamina + 1);
+
+  if (enemy.health > 0) {
+    if (enemy.windup) {
+      if (--enemy.windup === 0) {
+        if (gap === 1) player.health = Math.max(0, player.health - (guarded ? 1 : 5));
+        enemy.cooldown = 4;
+      }
+    } else if (enemy.cooldown) {
+      enemy.cooldown--;
+    } else if (gap === 1) {
+      enemy.windup = 3;
+    } else if (gap <= 5) {
+      const dx = Math.sign(woods.position.x - enemy.x);
+      const dy = Math.sign(woods.position.y - enemy.y);
+      if (dx && woodlandWalkable(enemy.x + dx, enemy.y)) enemy.x += dx;
+      else if (dy && woodlandWalkable(enemy.x, enemy.y + dy)) enemy.y += dy;
+    }
+  }
+  return { defeated: beforeEnemy > 0 && enemy.health === 0, died: beforePlayer > 0 && player.health === 0 };
+}

@@ -16,7 +16,7 @@ Base checkpoint `917d3d65ffafd1cd7c333cfd039010910f78e13d` on `production/checkp
 
 ## Next implementation task
 
-Implement the first durable Arcane woodcraft tool. Create a timed bench recipe for a unique tool, bind it to the physical life, add equip and repair, and make the equipped tool affect timber yield or work duration. Verify material accounting, durability and reload. Then link Vesper Hollow to an authored woodland approach and build the first combat encounter.
+Add the first learned Arcane spell, a ward taught by Kael after the archive seal is reported. Add body mana, recovery, windup, and a temporary ward with a visible duration. Route it through the fixed-step combat model, migrate existing woodland states, and verify cost, persistence, collision with enemy windup, death, and reload. Then extend Alderwake to the first archive ruin and add a conventional training weapon.
 
 Current boundaries include shared terrain geometry, time-based body mortality, one vessel per realm and timeline history, and departing bodies that age and eventually die but do not yet choose activities. Newborn time is advanced through waiting until age sixteen. The supported travel model treats the current vessel as accompanying the soul on timeline switches. Multi-arc authored histories, economic and engineering simulation, combat, apocalypse, War of Gods, and release verification remain open.
 
@@ -53,3 +53,13 @@ Started from remote `36db1f1bfd7784f9203e8e567ce7e745bb62c94b`. Normal productio
 Vesper Hollow has an authored layout, working fields, finite raw deposits, and bench and warehouse access. Arcane resident wages now debit a shared granary replenished by a bounded staffed harvest. Shortages reduce or prevent wage payments. Player farm shifts exchange three days of time for up to two available rations held in a timeline-local, life-owned pouch. Migration v9 preserves old holdings and relocates legacy Arcane positions only when new geometry obstructs them.
 
 This is a starter village checkpoint. Tool equipment, adjacent exploration, trading, complete Arcane combat and magic, the broader storyline, finished visuals and audio, and release verification remain open.
+
+## Checkpoints 11–12
+
+Starting commit `33a8676072223044e581b8d9665ae1c35a581f9e`. Arcane remains the only active production realm.
+
+Make a drawknife at the bench from a brace and stone. An equipped drawknife takes two timber lengths per successful assisted action and wears after three assisted actions. A timber length repairs it. Warehouse custody and physical-life ownership survive save, reload and timeline forks.
+
+The east gate leads to Alderwake Wood. The Bramble husk pursues visitors, telegraphs attacks, and resolves strikes on the fixed-step clock. The player can attack unarmed or with the equipped drawknife, guard, step out of range, retreat, use gathered balm or rest at the settlement. One archive seal is recoverable from the defeated husk. Reporting it to Kael affects trust and the Arcane accord. Combat death ends the physical life and preserves the soul.
+
+The drawknife can move between its owner's pack and locker. Cross-owner trade and estate equipment transfer remain open. Crafting advances time atomically, without a resumable job queue. Combat supports one distinct encounter and does not yet provide conventional weapon sets, spellcasting, dungeons or full animation. Arcane remains in development.

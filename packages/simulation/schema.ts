@@ -1,3 +1,4 @@
+import { woodlandSchema, woodlandWalkable } from '../combat/woodland.ts';
 import { granarySchema, initialGranary, initialRations } from '../resources/granary.ts';
 import { initialInventory, inventoryHistory, inventorySchema, itemId, toolOperation } from '../resources/inventory.ts';
 import { emptyPopulation, populationSchema, validPopulation } from '../families/population.ts';
@@ -22,7 +23,7 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'tool_transaction', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(), item: itemId.optional(),
@@ -36,7 +37,7 @@ const branch = z.object({
   worlds: z.record(realm, z.object({
     position: z.object({ x: count, y: count }).optional(),
     social: socialSchema.optional(), household: eventId.optional(),
-    farmPouches: z.record(z.string().regex(/^[1-9]\d*$/), count.max(12)).optional(), granary: granarySchema.optional(), inventory: inventorySchema.optional(), population: populationSchema.optional(), resident: residentSchema.optional(), education: count.optional(), dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
+    farmPouches: z.record(z.string().regex(/^[1-9]\d*$/), count.max(12)).optional(), woodland: woodlandSchema.optional(), granary: granarySchema.optional(), inventory: inventorySchema.optional(), population: populationSchema.optional(), resident: residentSchema.optional(), education: count.optional(), dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
   })),
 });
 const sharedState = z.object({ seed: z.number().int(), seq: count, active: branchId, world: realm,
@@ -95,7 +96,7 @@ const life = z.object({
   number: count.min(1), branch: branchId, world: realm, enteredDay: count,
   entry: z.enum(['initial', 'legacy', 'reincarnation', 'transmigration']),
   ageDays: count, lifespan: count.min(1), strength: count,
-  departure: endpoint.optional(), death: endpoint.optional(), independent: activitySchema.optional(),
+  departure: endpoint.optional(), death: endpoint.optional(), deathCause: z.literal('combat').optional(), independent: activitySchema.optional(),
 });
 
 const legacySchema = sharedState.extend({ version: z.literal(1) }).superRefine(validateHistory);
@@ -109,7 +110,9 @@ function validateBodies(state: BodyState, ctx: z.RefinementCtx) {
     const entry = state.branches[body.branch];
     const previous = state.bodies[index - 1];
     if (!entry || entry.day < body.enteredDay || body.ageDays > body.lifespan ||
-        (body.ageDays === body.lifespan) !== Boolean(body.death) ||
+        (body.deathCause ? !body.death || body.world !== 'arcane' || !state.branches[body.death.branch]?.events.some(incident =>
+          incident.id === body.death?.event && incident.data.summary === 'Fell to the Bramble husk.') :
+          (body.ageDays === body.lifespan) !== Boolean(body.death)) ||
         (previous && previous.number + 1 !== body.number) ||
         (active && (body.number !== state.soul.life || body.world !== state.world || body.departure)) ||
         (!active && !body.departure && !body.death)) {
@@ -251,7 +254,7 @@ function validateResources(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyInventory = bodyState.extend({ version: z.literal(8) }).superRefine(validateResources);
-const currentSchema = bodyState.extend({ version: z.literal(10) }).superRefine((state, ctx) => {
+function validateArcane(state: BodyState, ctx: z.RefinementCtx) {
   validateResources(state, ctx);
   for (const timeline of Object.values(state.branches)) {
     const arcane = timeline.worlds.arcane;
@@ -275,6 +278,34 @@ const currentSchema = bodyState.extend({ version: z.literal(10) }).superRefine((
       ctx.addIssue({ code: 'custom', message: 'Invalid Arcane granary accounting or walkable location' });
     }
   }
+}
+
+const legacyTools = bodyState.extend({ version: z.literal(10) }).superRefine(validateArcane);
+const currentSchema = bodyState.extend({ version: z.literal(11) }).superRefine((state, ctx) => {
+  validateArcane(state, ctx);
+  for (const timeline of Object.values(state.branches)) {
+    const woods = timeline.worlds.arcane.woodland;
+    const history = timeline.events.filter(event => event.type.startsWith('woodland_'));
+    const victory = history.filter(event => event.type === 'woodland_victory');
+    const loot = history.filter(event => event.type === 'woodland_loot');
+    const reports = history.filter(event => event.type === 'woodland_report');
+    const gathered = history.filter(event => event.type === 'woodland_gather');
+    const healed = history.filter(event => event.type === 'woodland_heal');
+    const arcaneLives = state.bodies.filter(body => body.world === 'arcane').map(body => body.number);
+    if ((!woods && history.length > 0) || (woods && (
+      history.filter(event => event.type === 'woodland_discovered').length !== 1 ||
+      history.some(event => event.world !== 'arcane' || !event.data.life || !arcaneLives.includes(event.data.life)) ||
+      !woodlandWalkable(woods.position.x, woods.position.y) || !woodlandWalkable(woods.enemy.x, woods.enemy.y) ||
+      Object.keys(woods.fighters).some(id => !arcaneLives.includes(Number(id))) ||
+      (woods.visitor && !woods.fighters[woods.visitor]) ||
+      woods.herbs !== 3 - gathered.length || reports.length > 1 ||
+      (reports[0] && (!loot[0] || reports[0].data.life !== woods.loot || !reports[0].parents.includes(loot[0].id))) ||
+      Object.entries(woods.fighters).some(([id, fighter]) => fighter.balm !==
+        gathered.filter(event => event.data.life === Number(id)).length - healed.filter(event => event.data.life === Number(id)).length) ||
+      victory.length !== Number(woods.enemy.health === 0) || loot.length !== Number(woods.loot !== undefined) ||
+      (loot[0] && (!victory[0] || !loot[0].parents.includes(victory[0].id) || loot[0].data.life !== woods.loot))
+    ))) ctx.addIssue({ code: 'custom', message: 'Invalid woodland or reward history' });
+  }
 });
 
 function migrateArcane(state: BodyState): GameState {
@@ -286,7 +317,7 @@ function migrateArcane(state: BodyState): GameState {
     if (arcane.position && isWalkable(arcane.position.x, arcane.position.y) &&
         !realmWalkable('arcane', arcane.position.x, arcane.position.y)) arcane.position = { ...spawn };
   }
-  return currentSchema.parse({ ...state, version: 10 });
+  return currentSchema.parse({ ...state, version: 11 });
 }
 
 function migrateInventory(state: BodyState): GameState {
@@ -385,6 +416,9 @@ export function parseGame(value: unknown): GameState {
   }
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 9) {
     return migrateArcane(legacyInventory.parse({ ...value, version: 8 }));
+  }
+  if (typeof value === 'object' && value !== null && 'version' in value && value.version === 10) {
+    return gameSchema.parse({ ...legacyTools.parse(value), version: 11 });
   }
   return gameSchema.parse(value);
 }
