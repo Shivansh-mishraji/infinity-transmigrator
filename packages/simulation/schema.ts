@@ -1,3 +1,4 @@
+import { initialInventory, inventoryHistory, inventorySchema, itemId } from '../resources/inventory.ts';
 import { emptyPopulation, populationSchema, validPopulation } from '../families/population.ts';
 import { promote, residentSchema } from '../families/resident.ts';
 import { traceDependent } from '../families/household.ts';
@@ -20,10 +21,11 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
-    actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(),
+    actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(), item: itemId.optional(),
+    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(),
   }),
   parents: z.array(eventId).max(2),
 });
@@ -35,7 +37,7 @@ const branch = z.object({
       ({ x, y }) => isWalkable(x, y), 'Position is outside walkable terrain',
     ).optional(),
     social: socialSchema.optional(), household: eventId.optional(),
-    population: populationSchema.optional(), resident: residentSchema.optional(), education: count.optional(), dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
+    inventory: inventorySchema.optional(), population: populationSchema.optional(), resident: residentSchema.optional(), education: count.optional(), dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
   })),
 });
 const sharedState = z.object({ seed: z.number().int(), seq: count, active: branchId, world: realm,
@@ -221,7 +223,7 @@ function validateResidents(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyResidents = bodyState.extend({ version: z.literal(6) }).superRefine(validateResidents);
-const currentSchema = bodyState.extend({ version: z.literal(7) }).superRefine((state, ctx) => {
+function validateDemography(state: BodyState, ctx: z.RefinementCtx) {
   validateResidents(state, ctx);
   for (const timeline of Object.values(state.branches)) {
     for (const [realm, world] of Object.entries(timeline.worlds)) {
@@ -230,13 +232,37 @@ const currentSchema = bodyState.extend({ version: z.literal(7) }).superRefine((s
       }
     }
   }
+}
+
+const legacyPopulation = bodyState.extend({ version: z.literal(7) }).superRefine(validateDemography);
+const currentSchema = bodyState.extend({ version: z.literal(8) }).superRefine((state, ctx) => {
+  validateDemography(state, ctx);
+  const lives = new Map(state.bodies.map(body => [body.number, body.world]));
+  for (const timeline of Object.values(state.branches)) {
+    for (const [realm, world] of Object.entries(timeline.worlds)) {
+      try {
+        if (JSON.stringify(world.inventory) !== JSON.stringify(inventoryHistory(timeline.events, realm, lives))) {
+          throw new Error('Inventory differs from ledger');
+        }
+      } catch {
+        ctx.addIssue({ code: 'custom', message: 'Invalid inventory transaction history' });
+      }
+    }
+  }
 });
+
+function migrateInventory(state: BodyState): GameState {
+  for (const timeline of Object.values(state.branches)) {
+    for (const world of Object.values(timeline.worlds)) world.inventory ??= initialInventory();
+  }
+  return currentSchema.parse({ ...state, version: 8 });
+}
 
 function migratePopulation(state: BodyState): GameState {
   for (const timeline of Object.values(state.branches)) {
     for (const world of Object.values(timeline.worlds)) world.population ??= emptyPopulation();
   }
-  return currentSchema.parse({ ...state, version: 7 });
+  return migrateInventory(state);
 }
 
 function migrateResidents(state: BodyState): GameState {
@@ -312,6 +338,9 @@ export function parseGame(value: unknown): GameState {
   }
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 6) {
     return migratePopulation(legacyResidents.parse(value));
+  }
+  if (typeof value === 'object' && value !== null && 'version' in value && value.version === 7) {
+    return migrateInventory(legacyPopulation.parse(value));
   }
   return gameSchema.parse(value);
 }

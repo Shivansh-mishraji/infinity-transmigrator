@@ -1,3 +1,4 @@
+import { provisionChange, transferProvisions } from '../resources/inventory.ts';
 import { z } from 'zod';
 import { activitySchema, initialActivity, tickActivity } from '../ai/activity.ts';
 import type { GameEvent } from '../simulation/schema.ts';
@@ -60,8 +61,7 @@ export function tickPopulation(population: Population, realm: string, day: numbe
     const beneficiary = population.active.find(child => child.parents.includes(person.id) && child.activity.provisions < 12);
     if (beneficiary && person.activity.provisions > 0) {
       const amount = Math.min(person.activity.provisions, 12 - beneficiary.activity.provisions);
-      person.activity.provisions -= amount;
-      beneficiary.activity.provisions += amount;
+      transferProvisions(person.activity, beneficiary.activity, amount);
       emit('estate_provisions', { npc: person.id, partner: beneficiary.id, amount }, [death, beneficiary.id]);
     }
     population.archive.push(person);
@@ -74,7 +74,7 @@ export function tickPopulation(population: Population, realm: string, day: numbe
           adult.activity.provisions >= 6 && adult.activity.discipline >= 2 &&
           !population.active.some(child => child.adoptive === adult.id));
         if (sponsor) {
-          sponsor.activity.provisions -= 2;
+          provisionChange(sponsor.activity, -2);
           person.adoptive = sponsor.id;
           emit('population_adoption', { npc: person.id, partner: sponsor.id }, [person.id, sponsor.id]);
         }
@@ -82,7 +82,7 @@ export function tickPopulation(population: Population, realm: string, day: numbe
       const guardian = [...person.parents, person.adoptive].map(id => id && owned.get(id))
         .find(parent => parent && parent.activity.provisions > 3);
       if (guardian) {
-        guardian.activity.provisions--;
+        provisionChange(guardian.activity, -1);
         if (conditions === 'accord') person.skill++;
       }
       continue;
@@ -121,7 +121,7 @@ export function tickPopulation(population: Population, realm: string, day: numbe
         (child.parents.includes(first.id) || child.parents.includes(person.id))));
     if (!second) continue;
     const parents = [first, second];
-    for (const parent of parents) parent.activity.provisions -= 3;
+    for (const parent of parents) provisionChange(parent.activity, -3);
     const id = emit('population_birth', { npc: first.id, partner: second.id }, parents.map(parent => parent.id));
     population.active.push(individual(seed, id, day, parents, draw(seed, id) % 2, maturity));
     return;

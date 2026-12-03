@@ -1376,3 +1376,12 @@ Partial delivery and the next implementation task are tracked in staging order i
 | REQ-11-029, REQ-11-030, REQ-11-040 | Resource-constrained births, childhood provisioning and education, maturation, annual work and death records | Multiple persistent households and wider social networks |
 | §21 | v6 migration, invalid lineage rejection and duplicate estate-event rejection | Inventory-wide conservation and complete estates |
 | §27 | Supported populations persisted through 1,000 years for one seed and 500 years for another | Hardware scaling, regional variety, archive compaction |
+
+## Checkpoint 09 verification overlay
+
+| Requirement | Verified increment | Remaining acceptance |
+| --- | --- | --- |
+| Resource ownership and inventory | Physical-life pack and warehouse lockers, site-owned deposits, finite balance transfers, mass capacity, branch isolation and causal replay | Equipment, unique items and general ownership |
+| Gathering and crafting | Walk to marked sites, spend time gathering, deposit/withdraw, process timber into a mass-conserving brace | Tools, materials science, recipes with reservations, world-specific activities |
+| Household economy and succession | Checked provision debits, credits and paired estate moves preserve existing quantities at migration | Finite wage reserves, unified settlement stock, asset ownership and markets |
+| Persistence | v7 migration, inventory replay and corruption/duplication checks run against the existing transactional save layer | Expanded authoritative histories for NPC wages and production |

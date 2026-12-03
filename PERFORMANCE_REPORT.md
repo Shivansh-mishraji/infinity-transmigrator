@@ -36,3 +36,14 @@ Node 24.22.3 in the Cloud workspace. Two branches from day zero. Supported Arcan
 
 
 Run `node --expose-gc --experimental-strip-types tools/measure-population.mjs`. At 1,000 years the supported run retained about 30.5 MB of JavaScript heap, with 2,970 root events. The prior 100-year scenario was approximately 465 ms and 1.34 MB, with zero living residents. With demographics enabled, the supported seed-1 scenario reached 714 ms and 1.35 MB at 100 years and kept eight new residents. The crisis route closes and can still become empty. Annual updates touch active residents only; the ancestral archive is retained and referenced by ID. Total archive/import limits and many concurrent branches remain scaling constraints.
+
+## Checkpoint 09 resource workload
+
+Node 24.22.3 in Cloud. Two timelines, seed 1, 24 inventory actions in one branch, followed by advancement to year 100. Each timing is one sample. Compare with the prior supported seed-1 run at 714 ms advancing and 1,353,407 save bytes.
+
+| Scenario | 24 actions ms | Advance ms | Export ms | Load ms | Save bytes | Living Arcane roster |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Supported | 13 | 672 | 111 | 54 | 1,358,573 | 8 |
+| Crisis | 9 | 528 | 81 | 34 | 1,334,609 | 0 |
+
+Both runs reached zero timber on the active branch while the root kept twelve lengths. `node --experimental-strip-types tools/measure-resources.mjs` reproduces the workload. Results do not measure a full economy, scheduled crafting queue or multiplayer throughput.

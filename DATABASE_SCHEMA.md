@@ -2,7 +2,7 @@
 
 IndexedDB database `infinity-transmigrator`, database version 1. Store `slots` has primary key `slot`; allowed UI keys are `journey-1`, `journey-2`, and `journey-3`. Each record contains the integer revision, current snapshot and optional preceding snapshot. A write compares the caller's revision and atomically rotates snapshots.
 
-A snapshot contains format version 1, JSON payload and SHA-256 over its UTF-8 bytes. The payload uses game schema version 7 and contains the global seed, sequence, active timeline and realm, soul progression and memories, and timelines. Each timeline contains ancestry, integer day, realm instances and event log. Realm instances currently contain the two authored NPC identities, their state, story stage, and optional walkable position.
+A snapshot contains format version 1, JSON payload and SHA-256 over its UTF-8 bytes. The payload uses game schema version 8 and contains the global seed, sequence, active timeline and realm, soul progression and memories, and timelines. Each timeline contains ancestry, integer day, realm instances and event log. Realm instances currently contain the two authored NPC identities, their state, story stage, and optional walkable position.
 
 The runtime schema in `packages/simulation/schema.ts` validates shape and timeline, NPC and causal references. Imports are size bounded. The loader tries the preceding snapshot if current validation fails. The browser validates and copies v0.1 localStorage JSON into an empty first slot. The original localStorage key is retained for recovery.
 
@@ -45,3 +45,9 @@ Each realm instance gains active and archived population records. Identity uses 
 v6 starts with an empty new roster and preserves the existing adopted household, former vessels, soul, and historical progression. Start-up migration does not retroactively add births or transfers. The checksummed save envelope and IndexedDB transactions are unchanged.
 
 The fictional model uses four integer loci in the range 0–100. Founders draw each locus from the seed and causal identity. Each child samples one parent per locus and adds bounded variation of up to three before clipping. Only the first locus currently affects lifespan, by at most four game years. Training, knowledge and possessions are not locus inputs. These are game parameters, with no claim to represent human genotypes.
+
+## Version 8 migration
+
+Every realm instance gains finite starting timber and stone stock and separate dictionaries of life-owned pack and warehouse stacks. Both dictionaries key on the physical life number. Pack mass capacity is 12 kg, and each locker has 24 units of capacity per stack. There's no legacy source for these variables, so migration initializes authored deposits and empty containers. Existing provision counts are preserved once, in their owner activity records.
+
+Each resource event records operation, item, physical life and site coordinates. Its causal event ID is the transaction identity. The action takes place in that event's realm and timeline. Reads replay raw inventory receipts and reject invalid owners, locations, impossible transfers, or balances that differ. Forks mirror inherited state and preserve prior causal receipts. Immutable command execution and existing IndexedDB revision checks protect save writes against partial changes and stale tabs. Ration activity uses checked balance operations; recurring wage issuance and upkeep are still represented by their balances instead of reconstructible per-action receipts.

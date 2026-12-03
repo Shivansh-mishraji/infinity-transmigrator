@@ -133,3 +133,19 @@ test('settlement register shows biological ancestry after a long wait and reload
   await expect(page.locator('#lineage-details')).toContainText(/Biological parents · Resident e\d+ and Resident e\d+/);
   await expect(page.locator('#lineage-details')).toContainText('Adoptive carer · None recorded');
 });
+
+test('gather finite timber and recover it from the warehouse after reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  await expect(page.getByRole('button', { name: 'Gather', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Walk west' }).click();
+  await page.getByRole('button', { name: 'Gather', exact: true }).click();
+  await expect(page.locator('#inventory-status')).toContainText('Timber stand 11');
+  await page.getByRole('button', { name: 'Walk east' }).click();
+  await page.getByRole('button', { name: 'Deposit', exact: true }).click();
+  await expect(page.locator('#item-info')).toContainText('Pack 0 · Warehouse locker 1');
+  await page.reload();
+  await expect(page.locator('#item-info')).toContainText('Pack 0 · Warehouse locker 1');
+  await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
+  await expect(page.locator('#item-info')).toContainText('Pack 1 · Warehouse locker 0');
+});

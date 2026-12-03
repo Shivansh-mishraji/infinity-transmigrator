@@ -18,3 +18,5 @@ Forks copy existing timeline state and retain historical event IDs. Simulation c
 - The household projection follows admission, guardian transfers and adulthood in the causal ledger. Household care and adult contributions use the existing monthly scheduler.
 
 The population scheduler updates yearly on the existing timeline clock. Existing household and former-vessel schedulers remain separate. The new activity loop traverses the bounded living population, while indexed lineage and the causal ledger retain archived identities.
+
+The resource package validates two-sided quantity moves and owns pack, locker and site rules. Raw inventory receipts live in the same timeline event ledger as narrative events. Ration work and estate operations share quantity checks while retaining owner-local balances.

@@ -49,3 +49,9 @@ See the checkpoint verification below for actual outcomes. The checked-in workfl
 - Strict TypeScript, 39 Node tests and the production build passed. Seven Chromium tests cover existing gameplay and the new family register after reload.
 - New Node coverage includes later generations, healthy versus crisis outcomes, fork isolation, split replay, v6 migration, genealogical validation and duplicate estate receipts.
 - One early long-run validation failed because a newly arrived parent was allowed to reproduce on the same day. The scheduler now requires establishment before the birth day. The initial family-register browser test used the wrong status element and an ambiguous label locator. The test now reads the in-game clock and selects from the register directly.
+
+## Checkpoint 09 verification
+
+- Strict TypeScript and the production build passed.
+- 44 Node tests passed. New cases cover finite collection, mass limits, ownership after transmigration, fork isolation, legacy conservation, atomic failure and rejected forged stock or duplicate event IDs.
+- 8 Chromium tests passed, including movement to the timber stand, deposit, reload and authorized withdrawal.

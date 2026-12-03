@@ -1,3 +1,4 @@
+import { items, mass, packLimitGrams, workSite, type Item, type Operation } from '../../packages/resources/inventory.ts';
 import { names } from '../../packages/families/household.ts';
 import { localGreeting } from '../../packages/ai/dialogue.ts';
 import { occupations } from '../../content/worlds/occupations.ts';
@@ -42,7 +43,40 @@ function renderVessel() {
 }
 destination.onchange = renderVessel;
 
+const inventoryItem = element<HTMLSelectElement>('inventory-item');
+const operations = ['gather', 'deposit', 'withdraw', 'craft'] as const;
+inventoryItem.replaceChildren(...Object.entries(items).map(([id, item]) => new Option(item.name, id)));
+
+function renderInventory() {
+  const world = state.branches[state.active].worlds[state.world];
+  const inventory = world.inventory;
+  if (!inventory) return;
+  const position = world.position ?? spawn;
+  const item = inventoryItem.value as Item;
+  const owner = String(state.soul.life);
+  const empty = { timber: 0, stone: 0, brace: 0 };
+  const pack = inventory.packs[owner] ?? empty;
+  const locker = inventory.lockers[owner] ?? empty;
+  const kg = (grams: number) => `${grams / 1000} kg`;
+  element('inventory-status').textContent =
+    `Pack ${kg(mass(pack))} / ${kg(packLimitGrams)} · Timber stand ${inventory.timber} · Quarry ${inventory.stone}`;
+  element('item-info').textContent =
+    `${items[item].description} ${kg(items[item].massGrams)} per ${items[item].unit}. Pack ${pack[item]} · Warehouse locker ${locker[item]}.`;
+  for (const operation of operations) {
+    const site = workSite(operation, item);
+    const available = {
+      gather: item !== 'brace' && inventory[item] > 0 && mass(pack) + items[item].massGrams <= packLimitGrams,
+      deposit: pack[item] > 0 && locker[item] < 24,
+      withdraw: locker[item] > 0 && mass(pack) + items[item].massGrams <= packLimitGrams,
+      craft: pack.timber >= 2,
+    };
+    element<HTMLButtonElement>(operation).disabled =
+      !embodiedAdult(state) || position.x !== site.x || position.y !== site.y || !available[operation];
+  }
+}
+
 function render() {
+  renderInventory();
   const branch = state.branches[state.active];
   const instance = branch.worlds[state.world];
   const host = instance.npcs[0];
@@ -258,6 +292,14 @@ files.onchange = () => {
     notice.textContent = 'Journey imported.';
   });
 };
+inventoryItem.onchange = renderInventory;
+for (const operation of operations) {
+  element(operation).onclick = () => run({
+    type: 'resource',
+    operation: operation as Operation,
+    item: operation === 'craft' ? 'brace' : inventoryItem.value as Item,
+  });
+}
 element('train').onclick = () => run({ type: 'train', days: 30 });
 element('advance').onclick = () => run({ type: 'advance', days: 90 });
 element('years').onclick = () => run({ type: 'advance', days: 3650 });

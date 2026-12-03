@@ -1,3 +1,4 @@
+import { deposits, facility } from '../../packages/resources/inventory.ts';
 import { meeting, terrain } from '../../content/worlds/terrain.ts';
 
 const palettes = [
@@ -33,6 +34,10 @@ export function drawMap(canvas: HTMLCanvasElement, realm: number,
     ctx!.fillRect(x * tile + 10, y * tile + 14, 12, 10);
     ctx!.fillStyle = '#e2c4a1';
     ctx!.fillRect(x * tile + 12, y * tile + 7, 8, 8);
+  }
+  for (const [point, color] of [[deposits.timber, '#dda568'], [deposits.stone, '#b3d8e2'], [facility, '#e6c85f']] as const) {
+    ctx.fillStyle = color;
+    ctx.fillRect(point.x * tile + 5, point.y * tile + 25, 22, 3);
   }
   if (hostPresent) figure(meeting.x, meeting.y, '#d9b777');
   if (adult) figure(position.x, position.y, '#8edac4');

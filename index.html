@@ -46,6 +46,18 @@
     </section>
     <p id="notice" role="status"></p>
     <p id="error" role="alert"></p>
+    <details open><summary>Inventory and warehouse</summary>
+      <p id="inventory-status"></p>
+      <label>Item <select id="inventory-item"></select></label>
+      <p id="item-info"></p>
+      <div class="controls">
+        <button id="gather">Gather</button>
+        <button id="deposit">Deposit</button>
+        <button id="withdraw">Withdraw</button>
+        <button id="craft">Make timber brace</button>
+      </div>
+      <p>Gather timber from the marked stand and stone from the quarry. Use the warehouse bench to make a brace.</p>
+    </details>
     <details><summary>Settlement family register</summary>
       <label>Resident <select id="lineage-resident"></select></label>
       <ul id="lineage-details" aria-live="polite"></ul>

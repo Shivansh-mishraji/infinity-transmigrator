@@ -1,3 +1,4 @@
+import { provisionChange } from '../resources/inventory.ts';
 import { z } from 'zod';
 import { draw } from '../souls/index.ts';
 
@@ -39,11 +40,11 @@ export function tickActivity(character: Character, day: number, seed: number, co
       needs.fatigue = Math.max(0, needs.fatigue - 45);
       break;
     case 'work':
-      needs.provisions = Math.min(12, needs.provisions + wage);
+      provisionChange(needs, Math.min(12 - needs.provisions, wage));
       needs.fatigue += 22;
       break;
     case 'train':
-      needs.provisions -= tuition;
+      provisionChange(needs, -tuition);
       needs.fatigue += 34;
       character.skill += 6 + draw(seed, `npc-training:${character.id}:${day}`) % 5;
       break;
