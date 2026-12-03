@@ -61,3 +61,7 @@ See the checkpoint verification below for actual outcomes. The checked-in workfl
 - Strict TypeScript, production build and 47 Node tests passed.
 - Ten Chromium tests passed, including Arcane-only destinations, local reincarnation, old unreleased-save preservation, and a three-day farm shift followed by reload.
 - A browser screenshot of the completed shift was inspected in the Cloud workspace.
+
+## Checkpoint 11 drawknife
+
+TypeScript, production build, 49 Node tests and 11 Chromium tests passed locally. The new journey crafts and equips a drawknife and proves a doubled extraction and persisted wear after reload. Node tests also cover breakage, repair, warehouse custody, fork isolation and v9 migration.

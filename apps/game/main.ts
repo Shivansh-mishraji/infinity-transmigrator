@@ -1,6 +1,6 @@
 import { isActiveRealm } from '../../content/worlds/availability.ts';
 import { farm } from '../../content/worlds/terrain.ts';
-import { items, mass, packLimitGrams, workSite, type Item, type Operation } from '../../packages/resources/inventory.ts';
+import { facility, items, mass, toolDefinition, toolMass, type ToolOperation, packLimitGrams, workSite, type Item, type Operation } from '../../packages/resources/inventory.ts';
 import { names } from '../../packages/families/household.ts';
 import { localGreeting } from '../../packages/ai/dialogue.ts';
 import { occupations } from '../../content/worlds/occupations.ts';
@@ -49,6 +49,8 @@ function renderVessel() {
 }
 destination.onchange = renderVessel;
 
+const toolSelection = element<HTMLSelectElement>('tool-selection');
+const toolActions = ['make', 'equip', 'store', 'retrieve', 'repair'] as const;
 const inventoryItem = element<HTMLSelectElement>('inventory-item');
 const operations = ['gather', 'deposit', 'withdraw', 'craft'] as const;
 inventoryItem.replaceChildren(...Object.entries(items).map(([id, item]) => new Option(item.name, id)));
@@ -72,17 +74,38 @@ function renderInventory() {
   const empty = { timber: 0, stone: 0, brace: 0 };
   const pack = inventory.packs[owner] ?? empty;
   const locker = inventory.lockers[owner] ?? empty;
+  const carriedMass = mass(pack) + toolMass(inventory, state.soul.life);
+  const atBench = position.x === facility.x && position.y === facility.y;
+  const previous = toolSelection.value;
+  const owned = Object.entries(inventory.tools ?? {}).filter(([, tool]) => tool.life === state.soul.life);
+  toolSelection.replaceChildren(...owned.map(([id, tool]) => new Option(
+    `${toolDefinition.name} ${id} · ${tool.durability}/3 · ${tool.custody}`, id,
+  )));
+  if (owned.some(([id]) => id === previous)) toolSelection.value = previous;
+  const tool = inventory.tools?.[toolSelection.value];
+  element('tool-status').textContent = tool ?
+    `${tool.equipped ? 'Equipped' : 'Unequipped'} · ${tool.durability === 0 ? 'Broken' : `Condition ${tool.durability} / 3`} · ${tool.custody}` :
+    `Bench recipe: 1 brace (${pack.brace} carried) + 1 stone (${pack.stone} carried) · 3 days · 7 kg`;
+  const toolAllowed = {
+    make: pack.brace >= 1 && pack.stone >= 1,
+    equip: tool?.custody === 'pack' && tool.durability > 0 && !tool.equipped,
+    store: tool?.custody === 'pack',
+    retrieve: tool?.custody === 'locker' && carriedMass + toolDefinition.massGrams <= packLimitGrams,
+    repair: tool?.custody === 'pack' && tool.durability < 3 && pack.timber >= 1,
+  };
+  for (const operation of toolActions) element<HTMLButtonElement>('tool-' + operation).disabled =
+    !embodiedAdult(state) || !toolAllowed[operation] || (operation !== 'equip' && !atBench);
   const kg = (grams: number) => `${grams / 1000} kg`;
   element('inventory-status').textContent =
-    `Pack ${kg(mass(pack))} / ${kg(packLimitGrams)} · Timber stand ${inventory.timber} · Quarry ${inventory.stone}`;
+    `Pack ${kg(carriedMass)} / ${kg(packLimitGrams)} · Timber stand ${inventory.timber} · Quarry ${inventory.stone}`;
   element('item-info').textContent =
     `${items[item].description} ${kg(items[item].massGrams)} per ${items[item].unit}. Pack ${pack[item]} · Warehouse locker ${locker[item]}.`;
   for (const operation of operations) {
     const site = workSite(operation, item);
     const available = {
-      gather: item !== 'brace' && inventory[item] > 0 && mass(pack) + items[item].massGrams <= packLimitGrams,
+      gather: item !== 'brace' && inventory[item] > 0 && carriedMass + items[item].massGrams <= packLimitGrams,
       deposit: pack[item] > 0 && locker[item] < 24,
-      withdraw: locker[item] > 0 && mass(pack) + items[item].massGrams <= packLimitGrams,
+      withdraw: locker[item] > 0 && carriedMass + items[item].massGrams <= packLimitGrams,
       craft: pack.timber >= 2,
     };
     element<HTMLButtonElement>(operation).disabled =
@@ -320,6 +343,12 @@ files.onchange = () => {
     notice.textContent = 'Journey imported.';
   });
 };
+toolSelection.onchange = renderInventory;
+for (const operation of toolActions) {
+  element('tool-' + operation).onclick = () => run({
+    type: 'tool', operation: operation as ToolOperation, id: operation === 'make' ? undefined : toolSelection.value,
+  });
+}
 inventoryItem.onchange = renderInventory;
 for (const operation of operations) {
   element(operation).onclick = () => run({

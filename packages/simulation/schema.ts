@@ -1,5 +1,5 @@
 import { granarySchema, initialGranary, initialRations } from '../resources/granary.ts';
-import { initialInventory, inventoryHistory, inventorySchema, itemId } from '../resources/inventory.ts';
+import { initialInventory, inventoryHistory, inventorySchema, itemId, toolOperation } from '../resources/inventory.ts';
 import { emptyPopulation, populationSchema, validPopulation } from '../families/population.ts';
 import { promote, residentSchema } from '../families/resident.ts';
 import { traceDependent } from '../families/household.ts';
@@ -22,11 +22,11 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'tool_transaction', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(), item: itemId.optional(),
-    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(),
+    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(), toolAction: toolOperation.optional(), tool: eventId.optional(),
   }),
   parents: z.array(eventId).max(2),
 });
@@ -240,7 +240,7 @@ function validateResources(state: BodyState, ctx: z.RefinementCtx) {
   for (const timeline of Object.values(state.branches)) {
     for (const [realm, world] of Object.entries(timeline.worlds)) {
       try {
-        if (JSON.stringify(world.inventory) !== JSON.stringify(inventoryHistory(timeline.events, realm, lives))) {
+        if (JSON.stringify(world.inventory && { ...world.inventory, tools: world.inventory.tools ?? {} }) !== JSON.stringify(inventoryHistory(timeline.events, realm, lives))) {
           throw new Error('Inventory differs from ledger');
         }
       } catch {
@@ -251,7 +251,7 @@ function validateResources(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyInventory = bodyState.extend({ version: z.literal(8) }).superRefine(validateResources);
-const currentSchema = bodyState.extend({ version: z.literal(9) }).superRefine((state, ctx) => {
+const currentSchema = bodyState.extend({ version: z.literal(10) }).superRefine((state, ctx) => {
   validateResources(state, ctx);
   for (const timeline of Object.values(state.branches)) {
     const arcane = timeline.worlds.arcane;
@@ -280,12 +280,13 @@ const currentSchema = bodyState.extend({ version: z.literal(9) }).superRefine((s
 function migrateArcane(state: BodyState): GameState {
   for (const timeline of Object.values(state.branches)) {
     const arcane = timeline.worlds.arcane;
+    for (const world of Object.values(timeline.worlds)) if (world.inventory) world.inventory.tools ??= {};
     arcane.granary ??= initialGranary();
     arcane.farmPouches ??= {};
     if (arcane.position && isWalkable(arcane.position.x, arcane.position.y) &&
         !realmWalkable('arcane', arcane.position.x, arcane.position.y)) arcane.position = { ...spawn };
   }
-  return currentSchema.parse({ ...state, version: 9 });
+  return currentSchema.parse({ ...state, version: 10 });
 }
 
 function migrateInventory(state: BodyState): GameState {
@@ -381,6 +382,9 @@ export function parseGame(value: unknown): GameState {
   }
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 8) {
     return migrateArcane(legacyInventory.parse(value));
+  }
+  if (typeof value === 'object' && value !== null && 'version' in value && value.version === 9) {
+    return migrateArcane(legacyInventory.parse({ ...value, version: 8 }));
   }
   return gameSchema.parse(value);
 }

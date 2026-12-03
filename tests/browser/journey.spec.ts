@@ -168,3 +168,37 @@ test('an unreleased destination save remains exportable without exposing unfinis
   await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Walk east' })).toBeHidden();
 });
+
+test('craft and equip a unique drawknife, then extract two lengths with one action', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  const walk = (dir: string) => page.getByRole('button', { name: 'Walk ' + dir }).click();
+  const gather = () => page.getByRole('button', { name: 'Gather', exact: true }).click();
+  await walk('west');
+  await gather();
+  await expect(page.locator('#item-info')).toContainText('Pack 1');
+  await gather();
+  await expect(page.locator('#item-info')).toContainText('Pack 2');
+  await walk('east');
+  await page.getByRole('button', { name: 'Make timber brace' }).click();
+  await expect(page.locator('#status')).toContainText('Day 5');
+  await walk('east');
+  await expect(page.locator('#location')).toContainText('10, 6');
+  await walk('east');
+  await page.locator('#inventory-item').selectOption('stone');
+  await gather();
+  await expect(page.locator('#item-info')).toContainText('Pack 1');
+  await walk('west');
+  await expect(page.locator('#location')).toContainText('10, 6');
+  await walk('west');
+  await page.getByRole('button', { name: 'Make drawknife' }).click();
+  await expect(page.locator('#tool-status')).toContainText('Unequipped');
+  await page.getByRole('button', { name: 'Equip drawknife' }).click();
+  await expect(page.locator('#tool-status')).toContainText('Condition 3 / 3');
+  await page.locator('#inventory-item').selectOption('timber');
+  await walk('west');
+  await gather();
+  await expect(page.locator('#item-info')).toContainText('Pack 2');
+  await page.reload();
+  await expect(page.locator('#tool-status')).toContainText('Condition 2 / 3');
+});

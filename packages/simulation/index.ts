@@ -1,5 +1,5 @@
 import { harvest, initialGranary, payRations, wagesFrom, type Wage } from '../resources/granary.ts';
-import { initialInventory, itemId, provisionChange, transact, transferProvisions, workSite, type Item, type Operation } from '../resources/inventory.ts';
+import { facility, handleTool, initialInventory, itemId, toolOperation, provisionChange, transact, transferProvisions, workSite, type Item, type Operation, type ToolOperation } from '../resources/inventory.ts';
 import { emptyPopulation, tickPopulation } from '../families/population.ts';
 import { promote, workResident } from '../families/resident.ts';
 import { names } from '../families/household.ts';
@@ -13,6 +13,7 @@ import { adulthood, currentLife, embodiedAdult, makeLife, vesselEligibility } fr
 import type { GameState, Timeline, GameEvent } from './schema.ts';
 
 export type Command =
+  | { type: 'tool'; operation: ToolOperation; id?: string }
   | { type: 'farm' }
   | { type: 'resource'; operation: Operation; item: Item }
   | { type: 'move'; direction: keyof typeof directions }
@@ -31,7 +32,7 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:9,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:10,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(), ...(w.id === 'arcane' ? { granary: initialGranary(), farmPouches: {} } : {}),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -44,10 +45,23 @@ function event(s: GameState, b: Timeline, world: string, type: GameEvent["type"]
 export function command(input: GameState, c: Command): GameState {
  const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
  const body = currentLife(s);
- if ((c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
+ if ((c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
    fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
  }
  switch(c.type){
+ case "tool": {
+   if (s.world !== 'arcane' || !w.inventory || !toolOperation.safeParse(c.operation).success) fail('Unknown tool action');
+   const position = w.position ?? spawn;
+   if (c.operation !== 'equip' && (position.x !== facility.x || position.y !== facility.y)) fail('Go to the warehouse bench');
+   const duration = c.operation === 'make' ? 3 : c.operation === 'repair' ? 1 : 0;
+   if (duration >= body.lifespan - body.ageDays) fail('The body cannot complete the work');
+   if (duration) advance(s, duration);
+   const id = event(s, b, s.world, 'tool_transaction', {
+     life: body.number, toolAction: c.operation, ...(c.id ? { tool: c.id } : {}), x: position.x, y: position.y,
+   }, c.id && c.operation !== 'make' ? [c.id] : []);
+   handleTool(w.inventory, c.operation, body.number, c.operation === 'make' ? id : c.id ?? '');
+   break;
+ }
  case "resource": {
    if (!['gather', 'deposit', 'withdraw', 'craft'].includes(c.operation) ||
        !itemId.safeParse(c.item).success || !w.inventory) fail('Unknown resource action');
