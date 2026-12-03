@@ -16,3 +16,5 @@ Forks copy existing timeline state and retain historical event IDs. Simulation c
 - The social reducer reads realm-local causal events and maintains directional ties, recent memories and knowledge. The scheduler emits shared work, dispute, mentorship and household events. Migration replays the same reducer, and v4 validation compares the stored projection against the event ledger.
 
 - The household projection follows admission, guardian transfers and adulthood in the causal ledger. Household care and adult contributions use the existing monthly scheduler.
+
+The population scheduler updates yearly on the existing timeline clock. Existing household and former-vessel schedulers remain separate. The new activity loop traverses the bounded living population, while indexed lineage and the causal ledger retain archived identities.

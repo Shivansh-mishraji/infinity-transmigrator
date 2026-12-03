@@ -14,7 +14,7 @@ Base checkpoint `917d3d65ffafd1cd7c333cfd039010910f78e13d` on `production/checkp
 
 ## Next implementation task
 
-Implement a second generation with independent ancestry and household records. Give resident adults a separate parentage record that can distinguish birth, adoption and guardianship, and validate parent references and cycles. Use modeled housing and provision capacity to gate new households and new dependents. Verify distinct descendants across forks, preservation of existing adoptive history, and population continuity over a century. Then use the ancestry graph for species-compatible fictional inheritance and succession.
+Implement a conserved settlement inventory shared by work, childhood care and estate settlement. Introduce item definitions, quantities, owners and transfer IDs. Migrate existing provision balances without granting duplicate quantities, then route work output, family upkeep, and death transfers through the same transaction service. Expose inventory and a playable gather/deposit command before implementing currency and markets. Also extend the single settlement roster into explicit household institutions, and connect the original adopted lineage to the population graph.
 
 Current boundaries include shared terrain geometry, time-based body mortality, one vessel per realm and timeline history, and departing bodies that age and eventually die but do not yet choose activities. Newborn time is advanced through waiting until age sixteen. The supported travel model treats the current vessel as accompanying the soul on timeline switches. Multi-arc authored histories, economic and engineering simulation, combat, apocalypse, War of Gods, and release verification remain open.
 
@@ -31,3 +31,9 @@ Started at `f5945e25b7f8e3e479f66d9407140ea79f3f86db` on `production/relationshi
 Departed bodies autonomously work, train and recover on the departure timeline. They share no soul XP or agency with the player. Their scheduler stops at death. The current release records that activity in the life panel. Travel, independent social goals, trade and former-body relationships remain open.
 
 Residents can form one adopted lineage per realm instance. There is no general second generation, genetic inheritance, asset succession, or estate inventory. The fixed-cast benchmark reaches zero living residents at year 100. See PERFORMANCE_REPORT.md.
+
+## Checkpoint 08
+
+Started at `eff5a5074e64b4bd73daf6ab0375b0a95bc7db0b` on `production/relationships`. New demographic rosters run on annual boundaries with at most ten active residents per realm and timeline. Authored regional catchments supply limited migration to settlements with vacant housing and functioning routes. Mature, provisioned, compatible adults can produce children. Orphan sponsorship records adoptive care separately from birth ancestry. Children learn from household support and enter the yearly activity scheduler on maturity. Deceased residents retain causal identity, and eligible children can inherit a bounded quantity of provisions.
+
+The settlement register exposes parentage, adoptive care, ancestors, siblings and children after save and reload. It describes records in the currently selected settlement. The older adopted household is still separately represented. Population-wide relationship networks, multi-household institutions, complete estate assets, currency, and inventory are outstanding. Fictional loci currently affect individual variation and lifespan. Realm-specific supernatural abilities and scientific human genetics are still open.

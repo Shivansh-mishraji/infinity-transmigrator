@@ -116,3 +116,20 @@ test('a dependent is visible in the household after time passes and survives rel
   await page.getByRole('button', { name: 'Wait 10 years' }).click();
   await expect(page.locator('#household')).toContainText('Nell Beck ·');
 });
+
+test('settlement register shows biological ancestry after a long wait and reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  await page.getByRole('button', { name: 'Offer aid' }).click();
+  await expect(page.locator('#history')).toContainText('help');
+  await page.getByRole('button', { name: 'Wait 10 years' }).click();
+  await expect(page.locator('#status')).toContainText('Day 3650');
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('Day 3650');
+  await page.getByText('Settlement family register').click();
+  const select = page.locator('#lineage-resident');
+  const descendant = await select.locator('option').filter({ hasText: 'Generation 1' }).first().getAttribute('value');
+  await select.selectOption(descendant!);
+  await expect(page.locator('#lineage-details')).toContainText(/Biological parents · Resident e\d+ and Resident e\d+/);
+  await expect(page.locator('#lineage-details')).toContainText('Adoptive carer · None recorded');
+});

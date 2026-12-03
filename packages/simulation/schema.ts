@@ -1,3 +1,4 @@
+import { emptyPopulation, populationSchema, validPopulation } from '../families/population.ts';
 import { promote, residentSchema } from '../families/resident.ts';
 import { traceDependent } from '../families/household.ts';
 import { initialSocial, remember, socialSchema } from '../ai/social.ts';
@@ -19,10 +20,10 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
-    actor: z.string().nullable().optional(), partner: z.string().optional(),
+    actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(),
   }),
   parents: z.array(eventId).max(2),
 });
@@ -34,7 +35,7 @@ const branch = z.object({
       ({ x, y }) => isWalkable(x, y), 'Position is outside walkable terrain',
     ).optional(),
     social: socialSchema.optional(), household: eventId.optional(),
-    resident: residentSchema.optional(), education: count.optional(), dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
+    population: populationSchema.optional(), resident: residentSchema.optional(), education: count.optional(), dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
   })),
 });
 const sharedState = z.object({ seed: z.number().int(), seq: count, active: branchId, world: realm,
@@ -184,7 +185,7 @@ function validateHousehold(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyHousehold = bodyState.extend({ version: z.literal(5) }).superRefine(validateHousehold);
-const currentSchema = bodyState.extend({ version: z.literal(6) }).superRefine((state, ctx) => {
+function validateResidents(state: BodyState, ctx: z.RefinementCtx) {
   validateHousehold(state, ctx);
   for (const body of state.bodies) {
     const last = body.independent?.last?.day;
@@ -217,7 +218,26 @@ const currentSchema = bodyState.extend({ version: z.literal(6) }).superRefine((s
       }
     }
   }
+}
+
+const legacyResidents = bodyState.extend({ version: z.literal(6) }).superRefine(validateResidents);
+const currentSchema = bodyState.extend({ version: z.literal(7) }).superRefine((state, ctx) => {
+  validateResidents(state, ctx);
+  for (const timeline of Object.values(state.branches)) {
+    for (const [realm, world] of Object.entries(timeline.worlds)) {
+      if (!world.population || !validPopulation(world.population, realm, timeline.day, state.seed, timeline.events)) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid population lineage' });
+      }
+    }
+  }
 });
+
+function migratePopulation(state: BodyState): GameState {
+  for (const timeline of Object.values(state.branches)) {
+    for (const world of Object.values(timeline.worlds)) world.population ??= emptyPopulation();
+  }
+  return currentSchema.parse({ ...state, version: 7 });
+}
 
 function migrateResidents(state: BodyState): GameState {
   for (const body of state.bodies) {
@@ -230,7 +250,7 @@ function migrateResidents(state: BodyState): GameState {
       }
     }
   }
-  return currentSchema.parse({ ...state, version: 6 });
+  return migratePopulation(state);
 }
 
 function socialHistory(timeline: z.infer<typeof branch>) {
@@ -289,6 +309,9 @@ export function parseGame(value: unknown): GameState {
   }
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 5) {
     return migrateResidents(legacyHousehold.parse(value));
+  }
+  if (typeof value === 'object' && value !== null && 'version' in value && value.version === 6) {
+    return migratePopulation(legacyResidents.parse(value));
   }
   return gameSchema.parse(value);
 }

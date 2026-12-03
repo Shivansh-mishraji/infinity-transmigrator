@@ -43,3 +43,9 @@ See the checkpoint verification below for actual outcomes. The checked-in workfl
 - Strict TypeScript and the production build passed. All 35 Node tests and 6 Chromium tests passed locally.
 - New tests verify stable adult identity, continued work after both guardians die, realm lifespan variation, education-based occupation selection, v5 migration without retroactive work, and independent former-body activity until death.
 - The first local run exposed a settlement where training alone never yielded a funded education. Funded work under an accord now teaches relevant skills. The lifecycle test and complete suites passed after the change.
+
+## Checkpoint 08 verification
+
+- Strict TypeScript, 39 Node tests and the production build passed. Seven Chromium tests cover existing gameplay and the new family register after reload.
+- New Node coverage includes later generations, healthy versus crisis outcomes, fork isolation, split replay, v6 migration, genealogical validation and duplicate estate receipts.
+- One early long-run validation failed because a newly arrived parent was allowed to reproduce on the same day. The scheduler now requires establishment before the birth day. The initial family-register browser test used the wrong status element and an ambiguous label locator. The test now reads the in-game clock and selects from the register directly.

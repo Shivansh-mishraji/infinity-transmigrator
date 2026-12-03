@@ -1367,3 +1367,12 @@ Partial delivery and the next implementation task are tracked in staging order i
 | REQ-11-022, REQ-11-023, REQ-11-024, REQ-11-030 | Guardian-funded education and adult activity. Work continues after guardian death and household separation | Multiple generations, inheritance and asset ownership |
 | REQ-09-033 | Former bodies act on the departure timeline and freeze at death while preserving soul isolation | Autonomous former-body long-term goals, social ties and travel |
 | §21 | v5 migration preserves childhood identity; v6 export, validation and replay verified | Full economic and ancestry records |
+
+## Checkpoint 08 verification overlay
+
+| Requirement | Verified increment | Remaining acceptance |
+| --- | --- | --- |
+| REQ-10-001, REQ-10-004, REQ-10-028 | Event identities, validated chronological parenthood, separate adoptive care, and deterministic fictional inheritance | Full species rules, injuries, reproduction choices and health |
+| REQ-11-029, REQ-11-030, REQ-11-040 | Resource-constrained births, childhood provisioning and education, maturation, annual work and death records | Multiple persistent households and wider social networks |
+| §21 | v6 migration, invalid lineage rejection and duplicate estate-event rejection | Inventory-wide conservation and complete estates |
+| §27 | Supported populations persisted through 1,000 years for one seed and 500 years for another | Hardware scaling, regional variety, archive compaction |

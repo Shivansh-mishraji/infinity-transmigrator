@@ -123,6 +123,50 @@ function render() {
     }
     return item;
   }));
+  const lineage = element<HTMLSelectElement>('lineage-resident');
+  const selected = lineage.value;
+  const localPeople = [...(instance.population?.active ?? []), ...(instance.population?.archive ?? [])];
+  const byId = new Map(localPeople.map(person => [person.id, person]));
+  const label = (id: string) => `Resident ${id}`;
+  lineage.replaceChildren(...localPeople.map(person => new Option(
+    `${label(person.id)} · Generation ${person.generation} · ${person.died === undefined ? 'Living' : 'Deceased'}`, person.id,
+  )));
+  if (byId.has(selected)) lineage.value = selected;
+  const renderLineage = () => {
+    const resident = byId.get(lineage.value);
+    element('lineage-details').replaceChildren();
+    if (!resident) {
+      element('lineage-details').textContent = 'No residents are recorded in this settlement register yet.';
+      return;
+    }
+    const children = localPeople.filter(person => person.parents.includes(resident.id));
+    const siblings = localPeople.filter(person => person.id !== resident.id &&
+      person.parents.some(id => resident.parents.includes(id)));
+    const ancestors = new Set<string>();
+    const frontier = [...resident.parents];
+    while (frontier.length) {
+      const id = frontier.pop()!;
+      if (ancestors.has(id)) continue;
+      ancestors.add(id);
+      frontier.push(...(byId.get(id)?.parents ?? []));
+    }
+    const rows = [
+      `Biological parents · ${resident.parents.map(label).join(' and ') || 'Unrecorded'}`,
+      `Adoptive carer · ${resident.adoptive ? label(resident.adoptive) : 'None recorded'}`,
+      `Recorded ancestors · ${[...ancestors].map(label).join(', ') || 'None'}`,
+      `Known siblings · ${siblings.map(person => label(person.id)).join(', ') || 'None'}`,
+      `Recorded children · ${children.map(person => label(person.id)).join(', ') || 'None'}`,
+      `Generation ${resident.generation} · Born day ${resident.born}`,
+    ];
+    for (const description of rows) {
+      const row = document.createElement('li');
+      row.textContent = description;
+      element('lineage-details').append(row);
+    }
+  };
+  lineage.onchange = renderLineage;
+  renderLineage();
+
   element('lives').replaceChildren(...state.bodies.slice(0, -1).reverse().map(life => {
     const line = document.createElement('li');
     const origin = origins[life.world];
