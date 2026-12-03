@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: seven worlds
+ok 1 - seven worlds
+  ---
+  duration_ms: 4.127409
+  type: 'test'
+  ...
+# Subtest: branch isolation and divergence
+ok 2 - branch isolation and divergence
+  ---
+  duration_ms: 7.692476
+  type: 'test'
+  ...
+# Subtest: travel gate
+ok 3 - travel gate
+  ---
+  duration_ms: 0.762205
+  type: 'test'
+  ...
+# Subtest: travel preserves soul
+ok 4 - travel preserves soul
+  ---
+  duration_ms: 0.518807
+  type: 'test'
+  ...
+# Subtest: reincarnation
+ok 5 - reincarnation
+  ---
+  duration_ms: 0.488389
+  type: 'test'
+  ...
+# Subtest: input immutable
+ok 6 - input immutable
+  ---
+  duration_ms: 0.64091
+  type: 'test'
+  ...
+# Subtest: roundtrip
+ok 7 - roundtrip
+  ---
+  duration_ms: 3.869858
+  type: 'test'
+  ...
+# Subtest: invalid duration
+ok 8 - invalid duration
+  ---
+  duration_ms: 0.428936
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 257.198892
