@@ -38,6 +38,7 @@ let slot: Slot = slots[0];
 let revision = 0;
 let recovered = false;
 let busy = false;
+let pendingAction: Command | undefined;
 const database = openSaves();
 void database.catch(() => {}); // Commands report database failures through perform().
 
@@ -163,7 +164,7 @@ function render() {
     const condition = woods.enemy.health === 0 ? 'Defeated' : woods.enemy.windup ? 'Preparing strike' :
       woods.enemy.cooldown ? 'Recovering' : 'Alert';
     const wielded = instance.inventory && activeTool(instance.inventory, body.number) ? 'Drawknife' : 'Unarmed';
-    combatStatus.textContent = `Health ${fighter.health}/20 · Stamina ${fighter.stamina}/10 · ${wielded} · Balm ${fighter.balm} · ${enemyName} ${woods.enemy.health}/14 · ${condition}`;
+    combatStatus.textContent = `Health ${fighter.health}/20 · Stamina ${fighter.stamina}/10 · ${wielded} · Balm ${fighter.balm} · Mana ${fighter.magic?.mana ?? 8}/8 · ${fighter.magic?.preparing ? "Preparing ward · " : fighter.magic?.remaining ? "Ward active · " : ""}${enemyName} ${woods.enemy.health}/14 · ${condition}`;
   }
   const gate = element<HTMLButtonElement>('woods-enter');
   gate.hidden = inWoods || state.world !== 'arcane';
@@ -171,6 +172,8 @@ function render() {
   const actions = {
     leave: inWoods && distance(position, woodlandGate) === 0,
     attack: inWoods && Boolean(woods?.enemy.health) && !fighter?.swing && !fighter?.cooldown && (fighter?.stamina ?? 0) >= 3,
+    ward: inWoods && Boolean(state.soul.wardLesson && fighter?.magic &&
+      fighter.magic.mana >= 4 && !fighter.magic.recovery && !fighter.magic.remaining && !fighter.magic.preparing),
     guard: inWoods && Boolean(woods?.enemy.health) && !fighter?.guard && !fighter?.swing && (fighter?.stamina ?? 0) >= 2,
     loot: inWoods && Boolean(woods && woods.enemy.health === 0 && !woods.loot && distance(position, woods.enemy) <= 1),
     forage: inWoods && distance(position, balmPatch) === 0 && Boolean(woods?.herbs),
@@ -183,7 +186,9 @@ function render() {
   }
   element('woods-report').hidden = inWoods || !adjacent || !host.alive || woods?.loot !== body.number ||
     branch.events.some(event => event.type === 'woodland_report');
-  element('woods-rest').hidden = inWoods || !adult || distance(position, facility) !== 0 || !fighter || fighter.health === 20;
+  element('woods-learn').hidden = inWoods || !adult || !adjacent || !host.alive || host.trust < 30 ||
+    Boolean(state.soul.wardLesson) || !branch.events.some(event => event.type === 'woodland_report' && event.data.life === body.number);
+  element('woods-rest').hidden = inWoods || !adult || distance(position, facility) !== 0 || !fighter || (fighter.health === 20 && (fighter.magic?.mana ?? 8) === 8);
   const household = element('household');
   household.hidden = !instance.household;
   household.textContent = `Shared household · ${instance.npcs.map(npc => npc.name).join(' and ')}`;
@@ -326,6 +331,11 @@ async function perform(operation: () => Promise<void>) {
     alert.textContent = error instanceof Error ? error.message : String(error);
   } finally {
     busy = false;
+    if (pendingAction) {
+      const next = pendingAction;
+      pendingAction = undefined;
+      run(next);
+    }
   }
 }
 
@@ -346,6 +356,10 @@ async function load(nextSlot: Slot) {
 }
 
 function run(action: Command) {
+  if (busy) {
+    if (!(action.type === 'woodland' && action.action === 'tick')) pendingAction ??= action;
+    return;
+  }
   if (!accessible(state.world) || ((action.type === 'travel' || action.type === 'reincarnate') &&
       action.world && !accessible(action.world))) return;
   void perform(async () => {
@@ -391,7 +405,7 @@ for (const operation of operations) {
     item: operation === 'craft' ? 'brace' : inventoryItem.value as Item,
   });
 }
-for (const action of ['enter', 'leave', 'attack', 'guard', 'loot', 'rest', 'forage', 'heal', 'report'] as const) {
+for (const action of ['enter', 'leave', 'attack', 'guard', 'loot', 'rest', 'forage', 'heal', 'report', 'learn', 'ward'] as const) {
   element('woods-' + action).onclick = () => run({ type: 'woodland', action });
 }
 window.setInterval(() => {

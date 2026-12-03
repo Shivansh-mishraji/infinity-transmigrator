@@ -1,3 +1,4 @@
+import { castWard } from '../combat/magic.ts';
 import { balmPatch, distance, initialFighter, initialWoodland, startGuard, startSwing, stepWoodland, villageGate, woodlandGate, woodlandWalkable } from '../combat/woodland.ts';
 import { harvest, initialGranary, payRations, wagesFrom, type Wage } from '../resources/granary.ts';
 import { activeTool, facility, handleTool, initialInventory, itemId, toolOperation, provisionChange, transact, transferProvisions, workSite, type Item, type Operation, type ToolOperation } from '../resources/inventory.ts';
@@ -14,7 +15,7 @@ import { adulthood, currentLife, embodiedAdult, makeLife, vesselEligibility } fr
 import type { GameState, Timeline, GameEvent } from './schema.ts';
 
 export type Command =
-  | { type: 'woodland'; action: 'enter' | 'leave' | 'attack' | 'guard' | 'tick' | 'loot' | 'rest' | 'forage' | 'heal' | 'report' }
+  | { type: 'woodland'; action: 'enter' | 'leave' | 'attack' | 'guard' | 'tick' | 'loot' | 'rest' | 'forage' | 'heal' | 'report' | 'learn' | 'ward' }
   | { type: 'tool'; operation: ToolOperation; id?: string }
   | { type: 'farm' }
   | { type: 'resource'; operation: Operation; item: Item }
@@ -34,7 +35,7 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:11,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:12,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(), ...(w.id === 'arcane' ? { granary: initialGranary(), farmPouches: {} } : {}),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -74,7 +75,7 @@ export function command(input: GameState, c: Command): GameState {
    const woods = w.woodland;
    const player = woods?.fighters[body.number];
    if (c.action === 'rest') {
-     if (inWoods || distance(position, facility) !== 0 || !player || player.health === 20) fail('Rest at the warehouse after an injury');
+     if (inWoods || distance(position, facility) !== 0 || !player || (player.health === 20 && (player.magic?.mana ?? 8) === 8)) fail('Rest at the warehouse after an injury');
      if (body.lifespan - body.ageDays <= 3) fail('The body cannot finish resting');
      advance(s, 3);
      Object.assign(player, initialFighter(), { balm: player.balm });
@@ -91,12 +92,29 @@ export function command(input: GameState, c: Command): GameState {
      }, [loot.id]);
      break;
    }
+   if (c.action === 'learn') {
+     const kael = w.npcs[0];
+     const report = b.events.findLast(incident => incident.type === 'woodland_report' && incident.data.life === body.number);
+     if (inWoods || distance(position, meeting) > 1 || !kael.alive || kael.trust < 30 || !report ||
+         s.soul.wardLesson || body.lifespan - body.ageDays <= 2 ||
+         ((85 - kael.age) * 365 - b.day % 365 <= 2)) fail('Kael cannot teach the ward yet');
+     advance(s, 2);
+     s.soul.wardLesson = event(s, b, s.world, 'ward_lesson', {
+       life: body.number, npc: kael.id, summary: 'Kael taught the Vesper Ward after studying the recovered seal.',
+     }, [report.id]);
+     kael.lastCause = s.soul.wardLesson;
+     break;
+   }
    if (!woods || !inWoods || !player) fail('Enter Alderwake Wood first');
    if (c.action === 'leave') {
      if (distance(woods.position, woodlandGate) !== 0) fail('Return to the west trail to leave');
      delete woods.visitor;
      player.swing = 0;
      player.guard = 0;
+     break;
+   }
+   if (c.action === 'ward') {
+     if (!s.soul.wardLesson || !player.magic || !castWard(player.magic)) return input;
      break;
    }
    if (c.action === 'attack') {
@@ -130,7 +148,7 @@ export function command(input: GameState, c: Command): GameState {
      break;
    }
    if (c.action !== 'tick') fail('Unknown woodland action');
-   if (!player.swing && !player.guard && !player.cooldown && player.stamina === 10 &&
+   if (!player.swing && !player.guard && !player.cooldown && player.stamina === 10 && !player.magic?.recovery &&
        (woods.enemy.health === 0 || (distance(woods.position, woods.enemy) > 5 && !woods.enemy.windup))) return input;
    const result = stepWoodland(woods, player, body.strength, Boolean(w.inventory && activeTool(w.inventory, body.number)));
    if (result.defeated) event(s, b, s.world, 'woodland_victory', {

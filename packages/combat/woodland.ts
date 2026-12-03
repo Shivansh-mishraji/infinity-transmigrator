@@ -1,3 +1,4 @@
+import { freshMagic, magicSchema, tickMagic, wardDefinition } from './magic.ts';
 import { z } from 'zod';
 
 export const woodlandTerrain = [
@@ -20,7 +21,7 @@ export const enemyName = 'Bramble husk';
 const count = z.number().int().nonnegative();
 const point = z.object({ x: count, y: count });
 const fighter = z.object({
-  balm: count.max(3), health: count.max(20), stamina: count.max(10), swing: count.max(2), cooldown: count.max(3), guard: count.max(3),
+  magic: magicSchema.optional(), balm: count.max(3), health: count.max(20), stamina: count.max(10), swing: count.max(2), cooldown: count.max(3), guard: count.max(3),
 });
 export const woodlandSchema = z.object({
   visitor: z.number().int().positive().optional(),
@@ -33,7 +34,7 @@ export type Woodland = z.infer<typeof woodlandSchema>;
 export type Fighter = z.infer<typeof fighter>;
 type Point = z.infer<typeof point>;
 
-export const initialFighter = (): Fighter => ({ balm: 0, health: 20, stamina: 10, swing: 0, cooldown: 0, guard: 0 });
+export const initialFighter = (): Fighter => ({ magic: freshMagic(), balm: 0, health: 20, stamina: 10, swing: 0, cooldown: 0, guard: 0 });
 export const initialWoodland = (): Woodland => ({
   position: { ...woodlandGate }, herbs: 3, fighters: {}, enemy: { x: 10, y: 5, health: 14, windup: 0, cooldown: 0 },
 });
@@ -60,6 +61,7 @@ export function stepWoodland(woods: Woodland, player: Fighter, strength: number,
   const gap = distance(woods.position, enemy);
   const beforeEnemy = enemy.health;
   const beforePlayer = player.health;
+  const warded = player.magic ? tickMagic(player.magic) : false;
   if (player.cooldown) player.cooldown--;
   if (player.swing && --player.swing === 0) {
     player.cooldown = 3;
@@ -72,7 +74,7 @@ export function stepWoodland(woods: Woodland, player: Fighter, strength: number,
   if (enemy.health > 0) {
     if (enemy.windup) {
       if (--enemy.windup === 0) {
-        if (gap === 1) player.health = Math.max(0, player.health - (guarded ? 1 : 5));
+        if (gap === 1) player.health = Math.max(0, player.health - Math.max(0, (guarded ? 1 : 5) - (warded ? wardDefinition.absorption : 0)));
         enemy.cooldown = 4;
       }
     } else if (enemy.cooldown) {

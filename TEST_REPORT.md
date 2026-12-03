@@ -69,3 +69,7 @@ TypeScript, production build, 49 Node tests and 11 Chromium tests passed locally
 ## Checkpoint 12 Alderwake Wood
 
 Strict TypeScript, the production build, 52 Node tests and 12 Chromium tests passed. The browser walk reaches the woods, completes a timed fight, claims the seal once, reloads and returns to Vesper Hollow. Node tests cover cooldowns, guarding, fixed step resolution, combat death, reincarnation, branch isolation and reporting the archive seal.
+
+## Checkpoint 13 Vesper Ward
+
+Strict TypeScript, production build, 54 Node tests and 12 Chromium tests passed. The browser journey now reports the seal, learns the ward from Kael, casts and reloads with the depleted mana balance. New tests check windup, duration, cooldown, guard stacking and lesson eligibility. During testing an input could coincide with an IndexedDB combat write and be dropped. The browser now keeps one pending player command while busy. Automatic ticks are skipped while a write is in progress.

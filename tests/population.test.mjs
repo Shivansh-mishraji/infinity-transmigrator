@@ -40,7 +40,7 @@ test('save migration preserves the previous roster and rejects cyclic or falsifi
   old.version = 6;
   for (const world of Object.values(old.branches.root.worlds)) delete world.population;
   const migrated = importLegacy(JSON.stringify(old));
-  assert.equal(migrated.version, 11);
+  assert.equal(migrated.version, 12);
   assert.deepEqual(migrated.branches.root.worlds.arcane.npcs, old.branches.root.worlds.arcane.npcs);
   const state = wait(aid(migrated), 3650);
   const child = population(state).active.find(person => person.parents.length);

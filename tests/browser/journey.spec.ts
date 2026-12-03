@@ -230,4 +230,16 @@ test('explore Alderwake, defeat its husk, recover evidence and return after relo
   for (let x = 5; x >= 3; x--) await walk('west', x, 6);
   await page.getByRole('button', { name: 'Return to Vesper Hollow' }).click();
   await expect(page.locator('#realm')).toContainText('Vesper Hollow');
+  await walk('north', 15, 5);
+  for (let x = 14; x >= 9; x--) await walk('west', x, 5);
+  await page.getByRole('button', { name: 'Show Kael the seal' }).click();
+  await page.getByRole('button', { name: 'Learn Vesper Ward' }).click();
+  await expect(page.locator('#history')).toContainText('Kael taught the Vesper Ward');
+  for (let x = 10; x <= 15; x++) await walk('east', x, 5);
+  await walk('south', 15, 6);
+  await page.getByRole('button', { name: 'Enter Alderwake Wood' }).click();
+  await page.getByRole('button', { name: 'Cast Vesper Ward' }).click();
+  await expect(page.locator('#encounter-status')).toContainText('Mana 4/8');
+  await page.reload();
+  await expect(page.locator('#encounter-status')).toContainText('Mana 4/8');
 });
