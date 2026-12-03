@@ -25,3 +25,9 @@ See the checkpoint verification below for actual outcomes. The checked-in workfl
 - `npm test` passed all 25 tests. New tests cover decision prerequisites and costs, inactive realm progression, local fallout, replay and branch isolation, save migration, and timeline-specific dialogue memory.
 - Chromium passed all four browser tests. The new resident panel retains occupation and activity over reload. The branch journey verifies contextual dialogue after aid.
 - Hosted CI remains unverified.
+
+## Checkpoint 05 verification
+
+- Type checking and the production build passed on Node 24 in the Cloud workspace.
+- All 28 Node tests passed, including v3 migration, false memory reference rejection, deterministic relationship divergence, shared household formation and directional mentorship.
+- All 5 Chromium tests passed. The relationship panel showed the correct causal memory after a full reload and after switching between timelines.

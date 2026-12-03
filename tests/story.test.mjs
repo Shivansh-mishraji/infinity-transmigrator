@@ -6,7 +6,7 @@ import { arcs } from '../content/worlds/stories.ts';
 test('all seven authored conflicts dispatch at their configured dates', () => {
   const state = command(create(), { type: 'advance', days: 540 });
   for (const [realm, arc] of Object.entries(arcs)) {
-    const events = state.branches.root.events.filter(event => event.world === realm);
+    const events = state.branches.root.events.filter(event => event.world === realm && event.data.story);
     assert.deepEqual(events.map(event => event.day), arc.days);
     assert.deepEqual(events.map(event => event.data.summary), [arc.warning, arc.rupture, arc.fallout]);
     assert.equal(events[2].parents[0], events[1].id);

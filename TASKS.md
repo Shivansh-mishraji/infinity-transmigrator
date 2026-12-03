@@ -1342,3 +1342,12 @@ Partial delivery and the next implementation task are tracked in staging order i
 | REQ-11-041, REQ-11-044 | Fourteen authored occupations and biographies. Inactive-realm NPC surpasses a stationary player in conditioning | Full casts and comparative progression beyond conditioning |
 | REQ-11-007, REQ-11-046 | A resident greeting recalls aid only in the timeline that contains it | Durable personal memories and authored dialogue branches |
 | §21 | v1 and v2 state migrate to v3, preserving progression. Save validation rejects future NPC decisions | Incremental saves and release-scale data coverage |
+
+## Checkpoint 05 verification overlay
+
+| Requirement | Verified progress | Remaining acceptance |
+| --- | --- | --- |
+| REQ-10-020, REQ-10-021, REQ-11-006, REQ-11-007 | Directional ties and bounded causal memories persist in saves and diverge after a fork | Wider social graph and relationships for former bodies |
+| REQ-11-022, REQ-11-023, REQ-11-028, REQ-11-031, REQ-11-046 | Shared work, disputes, knowledge transfer, mentoring, and relation-aware greetings | Wider cooperative opportunities, authored dialogue and formal disciple networks |
+| REQ-11-029, REQ-11-030 | Compatible residents can establish a shared household that changes work yields | Membership changes, children, parentage, and inheritance |
+| §21 | Replays v3 interventions into v4 relationships and rejects fabricated memory references | Incremental saves and release-scale validation |

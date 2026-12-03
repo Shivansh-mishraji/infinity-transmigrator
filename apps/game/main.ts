@@ -60,11 +60,15 @@ function render() {
     `${origins[body.world].birthplace} · Age ${age} · Physical strength ${body.strength}`;
   help.disabled = !adult || !adjacent || !host.alive;
   talk.disabled = help.disabled;
+  element<HTMLButtonElement>('challenge').disabled = help.disabled;
   dialogue.hidden = true;
   element<HTMLButtonElement>('train').disabled = !adult;
   element<HTMLButtonElement>('death').disabled = !body.death;
   for (const button of element('directions').querySelectorAll('button')) button.disabled = !adult;
   renderVessel();
+  const household = element('household');
+  household.hidden = !instance.household;
+  household.textContent = `Shared household · ${instance.npcs.map(npc => npc.name).join(' and ')}`;
   element('residents').replaceChildren(...instance.npcs.map((resident, index) => {
     const item = document.createElement('li');
     const name = document.createElement('strong');
@@ -79,6 +83,31 @@ function render() {
     const biography = document.createElement('p');
     biography.textContent = resident.biography;
     item.append(name, summary, biography);
+    const social = instance.social?.resident[resident.id];
+    if (social) {
+      const details = document.createElement('details');
+      const title = document.createElement('summary');
+      title.textContent = `Relationships and memories · ${resident.name}`;
+      details.append(title);
+      for (const [id, tie] of Object.entries(social.ties)) {
+        const row = document.createElement('p');
+        const target = id === 'player' ? 'You' : instance.npcs.find(npc => npc.id === id)?.name;
+        row.textContent = `${target} · ${Object.entries(tie).map(([axis, value]) => `${axis} ${value}`).join(' · ')}`;
+        details.append(row);
+      }
+      const knowledge = document.createElement('p');
+      knowledge.textContent = `Knowledge gained through mentorship ${social.knowledge}`;
+      details.append(knowledge);
+      const history = document.createElement('ol');
+      for (const memory of social.memories.slice().reverse()) {
+        const row = document.createElement('li');
+        const target = memory.about === 'player' ? 'you' : instance.npcs.find(npc => npc.id === memory.about)?.name;
+        row.textContent = `Day ${memory.day} · ${memory.kind.replaceAll('_', ' ')} · ${target} · ${memory.id}`;
+        history.append(row);
+      }
+      details.append(history);
+      item.append(details);
+    }
     return item;
   }));
   element('lives').replaceChildren(...state.bodies.slice(0, -1).reverse().map(life => {
@@ -184,6 +213,7 @@ talk.onclick = () => {
   dialogue.hidden = false;
 };
 help.onclick = () => run({ type: 'intervene', id: state.world + ':hero', action: 'help' });
+element('challenge').onclick = () => run({ type: 'intervene', id: state.world + ':hero', action: 'challenge' });
 const directions = { ArrowUp: 'north', ArrowDown: 'south', ArrowLeft: 'west', ArrowRight: 'east' } as const;
 element('directions').onclick = ({ target }) => {
   if (!(target instanceof HTMLButtonElement)) return;

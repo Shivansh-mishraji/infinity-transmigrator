@@ -1,3 +1,4 @@
+import { initialSocial, remember } from '../ai/social.ts';
 import { initialActivity, tickActivity } from '../ai/activity.ts';
 import { occupations } from '../../content/worlds/occupations.ts';
 import { isWalkable, spawn } from '../../content/worlds/terrain.ts';
@@ -23,12 +24,15 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:3,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
- s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
+ const s: GameState = {version:4,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
 function event(s: GameState, b: Timeline, world: string, type: GameEvent["type"], data: GameEvent["data"] = {}, parents: string[] = []) {
- const e={id:"e"+(++s.seq),day:b.day,world,type,data,parents};b.events.push(e);return e.id;
+ const e={id:"e"+(++s.seq),day:b.day,world,type,data,parents};b.events.push(e);
+ const social = b.worlds[world].social;
+ if (social) remember(social, e);
+ return e.id;
 }
 export function command(input: GameState, c: Command): GameState {
  const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
@@ -70,7 +74,7 @@ export function command(input: GameState, c: Command): GameState {
    break;
  }
  case "advance": if(!Number.isInteger(c.days)||c.days<1||c.days>3650)fail("Invalid duration");advance(s,c.days);break;
- case "intervene": {const n=w.npcs.find(n=>n.id===c.id);if(!n?.alive)fail("Unavailable character");if(!["help","challenge"].includes(c.action))fail("Unknown action");n.trust+=c.action==="help"?30:-30;const id=event(s,b,s.world,c.action,{npc:n.id});n.lastCause=id;break;}
+ case "intervene": {const n=w.npcs.find(n=>n.id===c.id);if(!n?.alive)fail("Unavailable character");if(!["help","challenge"].includes(c.action))fail("Unknown action");n.trust+=c.action==="help"?30:-30;const id=event(s,b,s.world,c.action,{npc:n.id},n.lastCause ? [n.lastCause] : []);n.lastCause=id;break;}
  case "reincarnate": {
    if (!body.death) fail('Reincarnation is available after death');
    const realm = c.world ?? s.world;
@@ -157,6 +161,7 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
         npc.lastCause = event(state, timeline, definition.id, 'death', { npc: npc.id });
       }
     }
+    if (training && timeline.day % 60 === 0) meetResidents(state, timeline, definition.id, conditions);
     const arc = arcs[definition.id];
     if (world.stage >= arc.days.length || timeline.day < arc.days[world.stage]) continue;
     const [hero, rival] = world.npcs;
@@ -180,4 +185,64 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
       summary: outcome.summary,
     }, [world.lastEvent, hero.lastCause].filter(cause => cause !== undefined));
   }
+}
+
+function meetResidents(state: GameState, timeline: Timeline, realm: string,
+  conditions: 'ordinary' | 'accord' | 'crisis') {
+  const world = timeline.worlds[realm];
+  const [first, second] = world.npcs;
+  const social = world.social;
+  if (!first.alive || !second.alive || !first.activity || !second.activity || !social) return;
+
+  const firstView = social.resident[first.id];
+  const secondView = social.resident[second.id];
+  const firstTie = firstView.ties[second.id];
+  const secondTie = secondView.ties[first.id];
+  const outlook = firstView.ties.player.trust + secondView.ties.player.trust;
+  const parents = [...new Set([
+    firstView.memories.findLast(item => item.about === second.id)?.id,
+    first.lastCause ?? second.lastCause,
+  ].filter(id => id !== undefined))];
+  const participants = { npc: first.id, partner: second.id };
+  if (!world.household && conditions === 'accord' && firstTie.friendship >= 30 &&
+      secondTie.friendship >= 30 && first.activity.provisions + second.activity.provisions >= 6) {
+    world.household = event(state, timeline, realm, 'household_formed', {
+      ...participants, summary: `${first.name} and ${second.name} establish a shared household.`,
+    }, parents);
+    return;
+  }
+
+  const quarrel = (conditions === 'crisis' ? 15 : 0) - outlook * 2 +
+    first.activity.thrift * 2 + firstTie.hostility - firstTie.trust;
+  if (quarrel >= 28) {
+    if (first.activity.provisions + second.activity.provisions === 0) return;
+    event(state, timeline, realm, 'social_dispute', {
+      ...participants, summary: `${first.name} and ${second.name} dispute how to share provisions.`,
+    }, parents);
+    return;
+  }
+
+  const [mentor, learner] = first.skill >= second.skill ? [first, second] : [second, first];
+  if (firstTie.trust >= 16 && secondTie.trust >= 16 && mentor.skill - learner.skill >= 3 &&
+      mentor.activity!.fatigue <= 85 && learner.activity!.fatigue <= 85 &&
+      learner.activity!.provisions > 0) {
+    learner.activity!.provisions--;
+    learner.activity!.fatigue += 10;
+    mentor.activity!.fatigue += 10;
+    learner.skill += 3;
+    event(state, timeline, realm, 'mentorship', {
+      npc: mentor.id, partner: learner.id,
+      summary: `${mentor.name} shares training techniques with ${learner.name}.`,
+    }, parents);
+    return;
+  }
+
+  if (first.activity.fatigue > 90 || second.activity.fatigue > 90) return;
+  for (const resident of [first.activity, second.activity]) {
+    resident.fatigue += 10;
+    resident.provisions = Math.min(12, resident.provisions + (world.household ? 2 : 1));
+  }
+  event(state, timeline, realm, 'shared_work', {
+    ...participants, summary: `${first.name} and ${second.name} earn provisions on a shared shift.`,
+  }, parents);
 }

@@ -1,3 +1,4 @@
+import { initialSocial, remember, socialSchema } from '../ai/social.ts';
 import { activitySchema, initialActivity } from '../ai/activity.ts';
 import { z } from 'zod';
 import { isWalkable } from '../../content/worlds/terrain.ts';
@@ -16,10 +17,10 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
-    actor: z.string().nullable().optional(),
+    actor: z.string().nullable().optional(), partner: z.string().optional(),
   }),
   parents: z.array(eventId).max(2),
 });
@@ -30,7 +31,7 @@ const branch = z.object({
     position: z.object({ x: count, y: count }).refine(
       ({ x, y }) => isWalkable(x, y), 'Position is outside walkable terrain',
     ).optional(),
-    stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
+    social: socialSchema.optional(), household: eventId.optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
   })),
 });
 const sharedState = z.object({ seed: z.number().int(), seq: count, active: branchId, world: realm,
@@ -121,7 +122,7 @@ function validateBodies(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyBodies = bodyState.extend({ version: z.literal(2) }).superRefine(validateBodies);
-const currentSchema = bodyState.extend({ version: z.literal(3) }).superRefine((state, ctx) => {
+function validateActivity(state: BodyState, ctx: z.RefinementCtx) {
   validateBodies(state, ctx);
   for (const timeline of Object.values(state.branches)) {
     for (const world of Object.values(timeline.worlds)) {
@@ -130,7 +131,56 @@ const currentSchema = bodyState.extend({ version: z.literal(3) }).superRefine((s
       }
     }
   }
+}
+
+const legacyActivity = bodyState.extend({ version: z.literal(3) }).superRefine(validateActivity);
+const currentSchema = bodyState.extend({ version: z.literal(4) }).superRefine((state, ctx) => {
+  validateActivity(state, ctx);
+  for (const timeline of Object.values(state.branches)) {
+    const expected = socialHistory(timeline);
+    for (const [realm, world] of Object.entries(timeline.worlds)) {
+      if (JSON.stringify(world.social) !== JSON.stringify(expected[realm].social) ||
+          world.household !== expected[realm].household) {
+        ctx.addIssue({ code: 'custom', message: 'Social state does not match the timeline history' });
+      }
+    }
+    for (const incident of timeline.events) {
+      const roster = timeline.worlds[incident.world].npcs;
+      const isResident = (id: string | undefined) => roster.some(npc => npc.id === id);
+      const collective = ['shared_work', 'social_dispute', 'mentorship', 'household_formed'].includes(incident.type);
+      if ((collective && (!isResident(incident.data.npc) || !isResident(incident.data.partner) ||
+          incident.data.npc === incident.data.partner)) ||
+          (['help', 'challenge'].includes(incident.type) && (!isResident(incident.data.npc) || incident.data.partner))) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid social event participants' });
+      }
+    }
+  }
 });
+
+function socialHistory(timeline: z.infer<typeof branch>) {
+  const records = Object.fromEntries(worlds.map(({ id }) => [id, { social: initialSocial(id),
+    household: undefined as string | undefined }]));
+  for (const event of timeline.events) {
+    const record = records[event.world];
+    const { npc, partner } = event.data;
+    if (!npc || !Object.hasOwn(record.social.resident, npc) ||
+        (partner && (!Object.hasOwn(record.social.resident, partner) || npc === partner))) continue;
+    remember(record.social, event);
+    if (event.type === 'household_formed') record.household = event.id;
+  }
+  return records;
+}
+
+function migrateSocial(state: BodyState): GameState {
+  for (const timeline of Object.values(state.branches)) {
+    const records = socialHistory(timeline);
+    for (const [realm, world] of Object.entries(timeline.worlds)) {
+      world.social = records[realm].social;
+      if (records[realm].household) world.household = records[realm].household;
+    }
+  }
+  return currentSchema.parse({ ...state, version: 4 });
+}
 
 function migrateActivity(state: BodyState): GameState {
   for (const timeline of Object.values(state.branches)) {
@@ -138,7 +188,7 @@ function migrateActivity(state: BodyState): GameState {
       for (const npc of world.npcs) npc.activity = initialActivity(state.seed, npc.id);
     }
   }
-  return { ...state, version: 3 };
+  return migrateSocial(state);
 }
 
 export const gameSchema = currentSchema;
@@ -153,6 +203,9 @@ export function parseGame(value: unknown): GameState {
   }
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 2) {
     return migrateActivity(legacyBodies.parse(value));
+  }
+  if (typeof value === 'object' && value !== null && 'version' in value && value.version === 3) {
+    return migrateSocial(legacyActivity.parse(value));
   }
   return gameSchema.parse(value);
 }

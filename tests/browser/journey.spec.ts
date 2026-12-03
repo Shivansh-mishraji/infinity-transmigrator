@@ -84,3 +84,22 @@ test('local resident occupations and activities update and survive reload', asyn
   await expect(page.locator('#status')).toContainText('Day 90 ·');
   await expect.poll(() => page.locator('#residents').textContent()).toBe(saved);
 });
+
+test('relationship panel exposes a causal memory after reload and a fork keeps its own ties', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  await page.getByRole('button', { name: 'Fork' }).click();
+  await expect(page.locator('#branch')).toHaveValue('t1');
+  await page.getByRole('button', { name: 'Dispute a decision' }).click();
+  await expect(page.locator('#history')).toContainText('challenge');
+  await page.reload();
+  await expect(page.locator('#branch')).toHaveValue('t1');
+  await page.getByText('Local residents', { exact: true }).click();
+  await page.getByText('Relationships and memories · Kael Ashford', { exact: true }).click();
+  await expect(page.locator('#residents')).toContainText('You · trust -18');
+  await expect(page.locator('#residents')).toContainText('challenge · you · e2');
+  await page.locator('#branch').selectOption('root');
+  await page.getByRole('button', { name: 'Enter', exact: true }).click();
+  await expect(page.locator('#residents')).toContainText('You · trust 0');
+  await expect(page.locator('#residents')).not.toContainText('challenge · you');
+});
