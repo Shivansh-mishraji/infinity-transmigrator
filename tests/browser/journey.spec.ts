@@ -12,6 +12,8 @@ test('walk, alter local history, and resume the correct timeline after reload', 
   await expect(page.locator('#branch')).toHaveValue('t1');
   await page.getByRole('button', { name: 'Offer aid' }).click();
   await expect(page.locator('#history')).toContainText('help');
+  await page.getByRole('button', { name: 'Talk', exact: true }).click();
+  await expect(page.locator('#dialogue')).toContainText('I remember your help');
   for (let day = 90; day <= 270; day += 90) {
     await page.getByRole('button', { name: 'Wait 90 days' }).click();
     await expect(page.locator('#status')).toContainText(`Day ${day}`);
@@ -66,4 +68,19 @@ test('a former life continues aging and newborn reincarnation survives reload', 
   await page.reload();
   await expect(page.locator('#status')).toContainText('Life 3 · Soul XP 30');
   await expect(page.getByRole('button', { name: 'Walk east' })).toBeDisabled();
+});
+
+test('local resident occupations and activities update and survive reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  await page.getByText('Local residents', { exact: true }).click();
+  await expect(page.locator('#residents')).toContainText('Kael Ashford · Archive keeper');
+  await expect(page.locator('#residents')).toContainText('Between activities');
+  await page.getByRole('button', { name: 'Wait 90 days' }).click();
+  await expect(page.locator('#status')).toContainText('Day 90 ·');
+  await expect(page.locator('#residents')).not.toContainText('Between activities');
+  const saved = await page.locator('#residents').textContent();
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('Day 90 ·');
+  await expect.poll(() => page.locator('#residents').textContent()).toBe(saved);
 });

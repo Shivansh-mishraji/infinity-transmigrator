@@ -1,3 +1,5 @@
+import { localGreeting } from '../../packages/ai/dialogue.ts';
+import { occupations } from '../../content/worlds/occupations.ts';
 import './style.css';
 import { create, command, type Command } from '../../packages/simulation/index.ts';
 import { openSaves, slots, exportSave, importSave, importLegacy, type Slot } from '../../packages/persistence/index.ts';
@@ -11,6 +13,8 @@ const element = <T extends HTMLElement = HTMLElement>(id: string) => document.ge
 const destination = element<HTMLSelectElement>('world');
 const timelines = element<HTMLSelectElement>('branch');
 const slotControl = element<HTMLSelectElement>('slot');
+const talk = element<HTMLButtonElement>('talk');
+const dialogue = element('dialogue');
 const help = element<HTMLButtonElement>('help');
 const alert = element('error');
 const notice = element('notice');
@@ -55,10 +59,28 @@ function render() {
   element('body').textContent = body.death ? 'Disembodied soul · Choose your next life.' :
     `${origins[body.world].birthplace} · Age ${age} · Physical strength ${body.strength}`;
   help.disabled = !adult || !adjacent || !host.alive;
+  talk.disabled = help.disabled;
+  dialogue.hidden = true;
   element<HTMLButtonElement>('train').disabled = !adult;
   element<HTMLButtonElement>('death').disabled = !body.death;
   for (const button of element('directions').querySelectorAll('button')) button.disabled = !adult;
   renderVessel();
+  element('residents').replaceChildren(...instance.npcs.map((resident, index) => {
+    const item = document.createElement('li');
+    const name = document.createElement('strong');
+    name.textContent = `${resident.name} · ${occupations[state.world][index]}`;
+    const activity = resident.activity;
+    const summary = document.createElement('p');
+    const actions = { work: 'Working', train: 'Training', recover: 'Recovering' };
+    summary.textContent = resident.alive ?
+      `${activity?.last ? actions[activity.last.action] : 'Between activities'} · ` +
+      `Physical conditioning ${resident.skill} · ${activity?.provisions ?? 0} provisions · ${activity?.fatigue ?? 0}% fatigue` :
+      'Deceased';
+    const biography = document.createElement('p');
+    biography.textContent = resident.biography;
+    item.append(name, summary, biography);
+    return item;
+  }));
   element('lives').replaceChildren(...state.bodies.slice(0, -1).reverse().map(life => {
     const line = document.createElement('li');
     const origin = origins[life.world];
@@ -156,6 +178,11 @@ element('death').onclick = () => run({ type: 'reincarnate', world: destination.v
 element('travel').onclick = () => run({ type: 'travel', world: destination.value });
 element('fork').onclick = () => run({ type: 'fork' });
 element('switch').onclick = () => run({ type: 'switch', id: timelines.value });
+talk.onclick = () => {
+  const host = state.branches[state.active].worlds[state.world].npcs[0];
+  dialogue.textContent = `${host.name} · ${localGreeting(state, host.id)}`;
+  dialogue.hidden = false;
+};
 help.onclick = () => run({ type: 'intervene', id: state.world + ':hero', action: 'help' });
 const directions = { ArrowUp: 'north', ArrowDown: 'south', ArrowLeft: 'west', ArrowRight: 'east' } as const;
 element('directions').onclick = ({ target }) => {

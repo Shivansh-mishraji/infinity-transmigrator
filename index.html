@@ -22,6 +22,7 @@
       <button data-direction="east" aria-label="Walk east">→</button>
     </div>
     <section class="controls" aria-label="Journey">
+      <button id="talk">Talk</button>
       <button id="help">Offer aid</button>
       <button id="train">Train 30 days</button>
       <button id="advance">Wait 90 days</button>
@@ -34,6 +35,7 @@
       <button id="switch">Enter</button>
       <button id="fork">Fork</button>
     </section>
+    <p id="dialogue" aria-live="polite" hidden></p>
     <section class="controls" aria-label="Saves">
       <label>Save slot <select id="slot"></select></label>
       <button id="load">Load slot</button>
@@ -43,6 +45,7 @@
     </section>
     <p id="notice" role="status"></p>
     <p id="error" role="alert"></p>
+    <details><summary>Local residents</summary><ul id="residents"></ul></details>
     <details><summary>Previous lives</summary><ol id="lives"></ol></details>
     <details><summary>Timeline history</summary><ol id="history"></ol></details>
   </main>

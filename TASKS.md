@@ -1331,3 +1331,14 @@ Partial delivery and the next implementation task are tracked in staging order i
 | REQ-10-005, REQ-10-028, REQ-10-031 | Player bodies age, die, and gain body-specific strength from time spent training | Population life histories and full biological simulation |
 | §§6 and 8 | One conflict per realm has authored dates, named actors, alternative outcomes and causal links. Tests cover an accord broken by protagonist death | Full arc catalogue, immutable reference timelines, generalized scheduling and broad effects |
 | §§21 and 26 | v1 snapshot migration, v2 round-trip, branched vessel eligibility, player mortality and browser reload exercised | Incremental saves, extended load and compatibility verification |
+
+## Checkpoint 04 verification overlay
+
+| Requirement | Evidence | Remaining acceptance |
+| --- | --- | --- |
+| REQ-11-002, REQ-11-008, REQ-11-009 | Utility scoring, resource prerequisites, stable tie order and replay across different time batches | More goals, event priorities and scheduling detail |
+| REQ-11-011, REQ-11-015, REQ-11-023, REQ-11-024 | Residents accumulate fatigue, rest, earn provisions, and pay for training in each timeline | Expanded needs, occupations and markets |
+| REQ-11-037, REQ-11-039 | Accord and crisis outcomes change the terms for training and work respectively | Active coordination and disaster response |
+| REQ-11-041, REQ-11-044 | Fourteen authored occupations and biographies. Inactive-realm NPC surpasses a stationary player in conditioning | Full casts and comparative progression beyond conditioning |
+| REQ-11-007, REQ-11-046 | A resident greeting recalls aid only in the timeline that contains it | Durable personal memories and authored dialogue branches |
+| §21 | v1 and v2 state migrate to v3, preserving progression. Save validation rejects future NPC decisions | Incremental saves and release-scale data coverage |

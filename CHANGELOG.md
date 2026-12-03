@@ -1,5 +1,11 @@
 # Changelog
 
+## Checkpoint 04
+
+- Replaced automatic NPC skill gains with resource-constrained work, training and recovery.
+- Integrated the local consequences of accords and crises into NPC livelihoods and training.
+- Added v3 migration, authored occupations and biographies, and resident activity and dialogue in the game.
+
 ## Checkpoint 03
 
 - Added aging physical lives, recorded deaths, newborn reincarnation, and eligible adult transmigration.

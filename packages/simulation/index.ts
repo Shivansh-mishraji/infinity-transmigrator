@@ -1,7 +1,9 @@
+import { initialActivity, tickActivity } from '../ai/activity.ts';
+import { occupations } from '../../content/worlds/occupations.ts';
 import { isWalkable, spawn } from '../../content/worlds/terrain.ts';
 import { arcs } from '../../content/worlds/stories.ts';
 import { worlds } from '../../content/worlds/index.ts';
-import { adulthood, currentLife, draw, embodiedAdult, makeLife, vesselEligibility } from '../souls/index.ts';
+import { adulthood, currentLife, embodiedAdult, makeLife, vesselEligibility } from '../souls/index.ts';
 import type { GameState, Timeline, GameEvent } from './schema.ts';
 
 export type Command =
@@ -21,8 +23,8 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:2,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
- s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:"Raised near the seat of "+w.faction},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:"Lost a livelihood during regional unrest"}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
+ const s: GameState = {version:3,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
 function event(s: GameState, b: Timeline, world: string, type: GameEvent["type"], data: GameEvent["data"] = {}, parents: string[] = []) {
@@ -140,9 +142,16 @@ function advance(state: GameState, days: number) {
 function updateWorlds(state: GameState, timeline: Timeline, training: boolean, birthday: boolean) {
   for (const definition of worlds) {
     const world = timeline.worlds[definition.id];
+    const prior = world.lastEvent && timeline.events.findLast(item => item.id === world.lastEvent);
+    const conditions = prior && prior.type === 'crisis' ? 'crisis' :
+      prior && (prior.type === 'crisis_averted' || prior.type === 'negotiated_alliance') ? 'accord' : 'ordinary';
     for (const npc of world.npcs) {
       if (!npc.alive) continue;
-      if (training) npc.skill += trainingGain(state.seed, npc.id, timeline.day);
+      if (training && npc.activity) {
+        const actor = { id: npc.id, skill: npc.skill, activity: npc.activity };
+        tickActivity(actor, timeline.day, state.seed, conditions);
+        npc.skill = actor.skill;
+      }
       if (birthday && ++npc.age >= 85) {
         npc.alive = false;
         npc.lastCause = event(state, timeline, definition.id, 'death', { npc: npc.id });
@@ -151,7 +160,7 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
     const arc = arcs[definition.id];
     if (world.stage >= arc.days.length || timeline.day < arc.days[world.stage]) continue;
     const [hero, rival] = world.npcs;
-    const previous = world.lastEvent && timeline.events.findLast(incident => incident.id === world.lastEvent);
+    const previous = prior;
     const united = hero.alive && hero.trust >= arc.trust;
     const stableAccord = united && previous && previous.type === 'negotiated_alliance';
     const outcome: { type: GameEvent['type']; summary: string } = world.stage === 0 ? { type: 'rising_tension', summary: hero.alive ? arc.warning :
@@ -171,10 +180,4 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
       summary: outcome.summary,
     }, [world.lastEvent, hero.lastCause].filter(cause => cause !== undefined));
   }
-}
-
-// A draw is keyed to a character and day, so linked histories share draws
-// and scheduling or iteration order cannot change anyone's training results.
-function trainingGain(seed: number, characterId: string, day: number): number {
-  return draw(seed, `${characterId}:${day}`) % 3 === 0 ? 2 : 1;
 }

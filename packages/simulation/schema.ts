@@ -1,3 +1,4 @@
+import { activitySchema, initialActivity } from '../ai/activity.ts';
 import { z } from 'zod';
 import { isWalkable } from '../../content/worlds/terrain.ts';
 import { makeLife } from '../souls/index.ts';
@@ -10,7 +11,7 @@ const realm = z.enum(worlds.map(world => world.id));
 const npc = z.object({
   id: z.string(), name: z.string(), age: count, skill: count, alive: z.boolean(),
   trust: z.number().int(), goal: z.string(), biography: z.string(),
-  lastCause: eventId.optional(),
+  lastCause: eventId.optional(), activity: activitySchema.optional(),
 });
 const incident = z.object({
   id: eventId, day: count, world: realm,
@@ -92,9 +93,10 @@ const life = z.object({
 });
 
 const legacySchema = sharedState.extend({ version: z.literal(1) }).superRefine(validateHistory);
-export const gameSchema = sharedState.extend({
-  version: z.literal(2), bodies: z.array(life).min(1),
-}).superRefine((state, ctx) => {
+const bodyState = sharedState.extend({ bodies: z.array(life).min(1) });
+type BodyState = z.infer<typeof bodyState>;
+
+function validateBodies(state: BodyState, ctx: z.RefinementCtx) {
   validateHistory(state, ctx);
   for (const [index, body] of state.bodies.entries()) {
     const active = index === state.bodies.length - 1;
@@ -116,15 +118,41 @@ export const gameSchema = sharedState.extend({
       }
     }
   }
+}
+
+const legacyBodies = bodyState.extend({ version: z.literal(2) }).superRefine(validateBodies);
+const currentSchema = bodyState.extend({ version: z.literal(3) }).superRefine((state, ctx) => {
+  validateBodies(state, ctx);
+  for (const timeline of Object.values(state.branches)) {
+    for (const world of Object.values(timeline.worlds)) {
+      if (world.npcs.some(npc => !npc.activity || (npc.activity.last?.day ?? 0) > timeline.day)) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid NPC activity or date' });
+      }
+    }
+  }
 });
+
+function migrateActivity(state: BodyState): GameState {
+  for (const timeline of Object.values(state.branches)) {
+    for (const world of Object.values(timeline.worlds)) {
+      for (const npc of world.npcs) npc.activity = initialActivity(state.seed, npc.id);
+    }
+  }
+  return { ...state, version: 3 };
+}
+
+export const gameSchema = currentSchema;
 
 export function parseGame(value: unknown): GameState {
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 1) {
     const old = legacySchema.parse(value);
-    return gameSchema.parse({
-      ...old, version: 2,
+    return migrateActivity({
+      ...old,
       bodies: [makeLife(old.seed, old.soul.life, old.active, old.world, old.branches[old.active].day, 'legacy')],
     });
+  }
+  if (typeof value === 'object' && value !== null && 'version' in value && value.version === 2) {
+    return migrateActivity(legacyBodies.parse(value));
   }
   return gameSchema.parse(value);
 }

@@ -18,3 +18,10 @@ See the checkpoint verification below for actual outcomes. The checked-in workfl
 - `INFINITY_CHROMIUM=/usr/bin/chromium npm run test:browser` passed 3 tests. These cover branch divergence, mobile v0.1 import and movement, and the life-cycle UI through reload.
 - An initial browser invocation hit a stale Vite process lock. The browser suite now uses its own loopback port and bypasses Vite’s process marker while keeping strict port binding. The complete browser suite passed with that configuration.
 - Hosted CI, multi-browser coverage and release-scale performance remain unverified.
+
+## Checkpoint 04 verification
+
+- Node 24.22.3 type check and Vite production build succeeded.
+- `npm test` passed all 25 tests. New tests cover decision prerequisites and costs, inactive realm progression, local fallout, replay and branch isolation, save migration, and timeline-specific dialogue memory.
+- Chromium passed all four browser tests. The new resident panel retains occupation and activity over reload. The branch journey verifies contextual dialogue after aid.
+- Hosted CI remains unverified.
