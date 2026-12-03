@@ -1358,3 +1358,12 @@ Partial delivery and the next implementation task are tracked in staging order i
 | --- | --- | --- |
 | REQ-11-029, REQ-11-030 | Timeline-local adoption, upkeep, guardian succession, adulthood and contributions | Independent adulthood, biological lineage, and household succession |
 | §§10 and 21 | Older household records retain formation. Admission and guardian history survive serialization and fork independently | Generalized resident identities and larger population saves |
+
+## Checkpoint 07 verification overlay
+
+| Requirement | Verified increment | Remaining acceptance |
+| --- | --- | --- |
+| REQ-10-001, REQ-10-004, REQ-10-005, REQ-10-023, REQ-10-027 | Promoted residents have stable adoption-derived identity and physical identity, birth day, realm-specific lifespan, education-based work, independence and causal death | General resident roster, professions and travel |
+| REQ-11-022, REQ-11-023, REQ-11-024, REQ-11-030 | Guardian-funded education and adult activity. Work continues after guardian death and household separation | Multiple generations, inheritance and asset ownership |
+| REQ-09-033 | Former bodies act on the departure timeline and freeze at death while preserving soul isolation | Autonomous former-body long-term goals, social ties and travel |
+| §21 | v5 migration preserves childhood identity; v6 export, validation and replay verified | Full economic and ancestry records |

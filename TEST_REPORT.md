@@ -37,3 +37,9 @@ See the checkpoint verification below for actual outcomes. The checked-in workfl
 - All 31 Node tests and all 6 Chromium tests passed. Type checking and production build succeeded.
 - New checks cover adoption, replay across time batches, transfer to a surviving resident and then to community care, adulthood, fork isolation, save round-trip, migration and fabricated guardian rejection.
 - The preceding social increment passed the hosted Node 22 and 24 verification matrix.
+
+## Checkpoint 07 verification
+
+- Strict TypeScript and the production build passed. All 35 Node tests and 6 Chromium tests passed locally.
+- New tests verify stable adult identity, continued work after both guardians die, realm lifespan variation, education-based occupation selection, v5 migration without retroactive work, and independent former-body activity until death.
+- The first local run exposed a settlement where training alone never yielded a funded education. Funded work under an accord now teaches relevant skills. The lifecycle test and complete suites passed after the change.

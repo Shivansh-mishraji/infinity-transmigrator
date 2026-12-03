@@ -14,7 +14,7 @@ Base checkpoint `917d3d65ffafd1cd7c333cfd039010910f78e13d` on `production/checkp
 
 ## Next implementation task
 
-Extend household dependents into independent, persistent residents. Give each adult a stable character identity, occupation, activity state and lifespan. Preserve existing dependents and their causal histories through migration. Verify that an adult can move out, continue working and age independently after both guardians die, including across a fork and reload. Then extend the resident model to kinship, inherited fictional traits and former player bodies.
+Implement a second generation with independent ancestry and household records. Give resident adults a separate parentage record that can distinguish birth, adoption and guardianship, and validate parent references and cycles. Use modeled housing and provision capacity to gate new households and new dependents. Verify distinct descendants across forks, preservation of existing adoptive history, and population continuity over a century. Then use the ancestry graph for species-compatible fictional inheritance and succession.
 
 Current boundaries include shared terrain geometry, time-based body mortality, one vessel per realm and timeline history, and departing bodies that age and eventually die but do not yet choose activities. Newborn time is advanced through waiting until age sixteen. The supported travel model treats the current vessel as accompanying the soul on timeline switches. Multi-arc authored histories, economic and engineering simulation, combat, apocalypse, War of Gods, and release verification remain open.
 
@@ -22,3 +22,12 @@ Current boundaries include shared terrain geometry, time-based body mortality, o
 NPCs currently choose one activity at each thirty-day boundary, including in inactive realms. Work creates local provisions and training consumes them. A settlement accord reduces training costs and a crisis lowers work yields. There is no shared marketplace or population-level simulation yet. Each new NPC has a realm-authored occupation and biography and two deterministic personality scores. Previous biographies are preserved on migration. Dialogue can recall a player intervention in the current timeline.
 
 The relationship interface shows six directional values, twelve recent memories per NPC, and knowledge earned from mentorship. All retained and earlier social incidents remain in the timeline’s causal ledger. Residents can form one shared household per realm and timeline when an accord, mutual friendship and adequate provisions coincide. A household can adopt one dependent, pay upkeep, transfer guardianship after death, and receive provisions when the dependent reaches sixteen. The dependent remains attached to the household and has no independent occupation, mortality, or biological lineage yet.
+
+
+## Checkpoint 07
+
+Started at `f5945e25b7f8e3e479f66d9407140ea79f3f86db` on `production/relationships`. Version 6 promotes an adopted dependent to a resident associated with the same adoption identity. Education and realm determine the initial occupation. The resident can work, train, recover, move into a separate residence, and die. Guardianship history stays attached to the original dependent. The interface shows the resident and their occupation, activity, household, education and provisions.
+
+Departed bodies autonomously work, train and recover on the departure timeline. They share no soul XP or agency with the player. Their scheduler stops at death. The current release records that activity in the life panel. Travel, independent social goals, trade and former-body relationships remain open.
+
+Residents can form one adopted lineage per realm instance. There is no general second generation, genetic inheritance, asset succession, or estate inventory. The fixed-cast benchmark reaches zero living residents at year 100. See PERFORMANCE_REPORT.md.

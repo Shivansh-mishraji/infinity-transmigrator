@@ -1,3 +1,4 @@
+import { promote, workResident } from '../families/resident.ts';
 import { names } from '../families/household.ts';
 import { initialSocial, remember } from '../ai/social.ts';
 import { initialActivity, tickActivity } from '../ai/activity.ts';
@@ -25,7 +26,7 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:5,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:6,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -61,6 +62,7 @@ export function command(input: GameState, c: Command): GameState {
    if (!body.death) {
      body.departure = { branch: b.id, day: b.day,
        event: event(s, b, body.world, 'body_departure', { life: body.number }) };
+     body.independent = initialActivity(s.seed, `former:${body.number}`);
      s.soul.memories.push({ branch: b.id, world: body.world, day: b.day });
    }
    enterLife(s, b, c.world, 'transmigration');
@@ -112,6 +114,13 @@ function advance(state: GameState, days: number) {
     branch: body === occupied ? state.active : body.departure!.branch,
     expires: body.lifespan - body.ageDays,
   })).sort((left, right) => left.expires - right.expires || left.body.number - right.body.number);
+  const formerByBranch = new Map<string, typeof mortalBodies>();
+  for (const cached of mortalBodies) {
+    if (!cached.body.independent) continue;
+    const list = formerByBranch.get(cached.branch) ?? [];
+    list.push(cached);
+    formerByBranch.set(cached.branch, list);
+  }
   let deathIndex = 0;
   const starts = new Map(schedules.map(schedule => [schedule.timeline.id, schedule.start]));
 
@@ -130,6 +139,14 @@ function advance(state: GameState, days: number) {
       if (birthday) schedule.nextBirthday += 365;
       schedule.timeline.day = schedule.start + offset;
       updateWorlds(state, schedule.timeline, training, birthday);
+      if (training) {
+        for (const { body, expires } of formerByBranch.get(schedule.timeline.id) ?? []) {
+          if (offset >= expires) continue;
+          const actor = { id: `former:${body.number}`, activity: body.independent!, skill: body.strength };
+          tickActivity(actor, schedule.timeline.day, state.seed, 'ordinary');
+          body.strength = actor.skill;
+        }
+      }
     }
     while (mortalBodies[deathIndex]?.expires === offset) {
       const { body, branch } = mortalBodies[deathIndex++];
@@ -162,7 +179,7 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
         npc.lastCause = event(state, timeline, definition.id, 'death', { npc: npc.id });
       }
     }
-    if (world.household && (training || birthday)) updateHousehold(state, timeline, definition.id, training);
+    if (world.household && (training || birthday)) updateHousehold(state, timeline, definition.id, training, conditions);
     if (training && timeline.day % 60 === 0) meetResidents(state, timeline, definition.id, conditions);
     const arc = arcs[definition.id];
     if (world.stage >= arc.days.length || timeline.day < arc.days[world.stage]) continue;
@@ -249,7 +266,7 @@ function meetResidents(state: GameState, timeline: Timeline, realm: string,
   }, parents);
 }
 
-function updateHousehold(state: GameState, timeline: Timeline, realm: string, workingMonth: boolean) {
+function updateHousehold(state: GameState, timeline: Timeline, realm: string, workingMonth: boolean, conditions: Parameters<typeof workResident>[3]) {
   const world = timeline.worlds[realm];
   const household = world.household!;
   const name = names[realm];
@@ -270,8 +287,9 @@ function updateHousehold(state: GameState, timeline: Timeline, realm: string, wo
   }
   if (!dependent.adult && timeline.day >= dependent.admitted + 14 * 365) {
     dependent.adult = true;
+    world.resident = promote(state.seed, realm, dependent, world.education ?? 0);
     event(state, timeline, realm, 'dependent_adult', {
-      summary: `${name} reaches adulthood and begins provisioning work.`,
+      summary: `${name} reaches adulthood and chooses an occupation.`,
     }, [dependent.id]);
   }
   if (!dependent.adult && dependent.guardian !== 'community' &&
@@ -285,9 +303,36 @@ function updateHousehold(state: GameState, timeline: Timeline, realm: string, wo
     }, cause ? [dependent.id, cause] : [dependent.id]);
   }
   const guardian = living.find(npc => npc.id === dependent.guardian) ?? living[0];
-  // Debit care from the guardian and credit adult work to the surviving household.
-  if (workingMonth && guardian?.activity) {
-    guardian.activity.provisions = Math.min(12, Math.max(0,
-      guardian.activity.provisions + (dependent.adult ? 1 : -1)));
+  if (!dependent.adult) {
+    if (workingMonth && guardian?.activity && guardian.activity.provisions > 0) {
+      guardian.activity.provisions--;
+      if (guardian.activity.last?.action === 'train' ||
+          (conditions === 'accord' && guardian.activity.last?.action === 'work')) world.education = (world.education ?? 0) + 1;
+    }
+    return;
+  }
+
+  const resident = world.resident!;
+  if (resident.died !== undefined) return;
+  if (timeline.day >= resident.birthDay + resident.lifespan) {
+    resident.died = timeline.day;
+    event(state, timeline, realm, 'resident_death', {
+      npc: resident.id, summary: `${name} dies at the end of their physical life.`,
+    }, [dependent.id]);
+    return;
+  }
+  if (!workingMonth) return;
+  workResident(resident, timeline.day, state.seed, conditions);
+  if (!resident.separated && (living.length === 0 ||
+      (resident.activity.discipline + resident.activity.thrift >= 5 && resident.activity.provisions >= 7))) {
+    resident.separated = true;
+    event(state, timeline, realm, 'resident_separated', {
+      npc: resident.id, summary: `${name} establishes a separate residence in the settlement.`,
+    }, [dependent.id]);
+  }
+  if (!resident.separated && guardian?.activity && resident.activity.last?.action === 'work' &&
+      resident.activity.provisions >= 4 && guardian.activity.provisions < 12) {
+    resident.activity.provisions--;
+    guardian.activity.provisions++;
   }
 }

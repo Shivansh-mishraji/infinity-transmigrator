@@ -73,8 +73,14 @@ function render() {
   const child = instance.dependent;
   if (child) {
     const guardian = instance.npcs.find(npc => npc.id === child.guardian)?.name ?? 'the settlement';
-    household.textContent += child.adult ? ` · ${names[state.world]} contributes provisions` :
+    const resident = instance.resident;
+    household.textContent += resident ?
+      ` · ${names[state.world]} · ${resident.occupation} · ` +
+      (resident.died !== undefined ? 'Deceased' :
+        `Age ${Math.floor((branch.day - resident.birthDay) / 365)} · ${resident.separated ? 'Separate residence' : 'Lives with household'} · ` +
+        `${resident.activity.last?.action ?? 'Awaiting first shift'} · Conditioning ${resident.skill} · ${resident.activity.provisions} provisions`) :
       ` · ${names[state.world]}, age ${2 + Math.floor((branch.day - child.admitted) / 365)}, in the care of ${guardian}`;
+    if (resident) household.textContent += ` · Adoptive household · Former guardian ${guardian} · Education ${resident.education} · ${resident.species}`;
   }
   element('residents').replaceChildren(...instance.npcs.map((resident, index) => {
     const item = document.createElement('li');
@@ -123,6 +129,7 @@ function render() {
     line.textContent = `Life ${life.number} · ${origin.birthplace} · ${life.branch} · ` +
       (life.death ? `Died on day ${life.death.day} in ${life.death.branch}` :
         `Departed on day ${life.departure?.day}. The former body lives on.`);
+    if (life.independent) line.textContent += ` · ${life.independent.last?.action ?? 'Awaiting first shift'} · ${life.independent.provisions} provisions`;
     return line;
   }));
   timelines.replaceChildren(...Object.keys(state.branches).map(id => new Option(id, id)));

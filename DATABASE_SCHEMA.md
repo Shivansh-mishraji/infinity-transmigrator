@@ -2,7 +2,7 @@
 
 IndexedDB database `infinity-transmigrator`, database version 1. Store `slots` has primary key `slot`; allowed UI keys are `journey-1`, `journey-2`, and `journey-3`. Each record contains the integer revision, current snapshot and optional preceding snapshot. A write compares the caller's revision and atomically rotates snapshots.
 
-A snapshot contains format version 1, JSON payload and SHA-256 over its UTF-8 bytes. The payload uses game schema version 5 and contains the global seed, sequence, active timeline and realm, soul progression and memories, and timelines. Each timeline contains ancestry, integer day, realm instances and event log. Realm instances currently contain the two authored NPC identities, their state, story stage, and optional walkable position.
+A snapshot contains format version 1, JSON payload and SHA-256 over its UTF-8 bytes. The payload uses game schema version 6 and contains the global seed, sequence, active timeline and realm, soul progression and memories, and timelines. Each timeline contains ancestry, integer day, realm instances and event log. Realm instances currently contain the two authored NPC identities, their state, story stage, and optional walkable position.
 
 The runtime schema in `packages/simulation/schema.ts` validates shape and timeline, NPC and causal references. Imports are size bounded. The loader tries the preceding snapshot if current validation fails. The browser validates and copies v0.1 localStorage JSON into an empty first slot. The original localStorage key is retained for recovery.
 
@@ -30,3 +30,10 @@ Older saves replay their existing aid and challenge events to initialize the pro
 ## Version 5 migration
 
 The household formation reference is unchanged. An optional dependent projection stores the admission event ID, admission day, current guardian, and adult status. Admission, guardian transfer, and adulthood are causal events. Validation rebuilds this projection and checks guardian identity, references and the earliest adulthood date. Reading a v4 household preserves formation and leaves admission to the live simulation.
+
+
+## Version 6 migration
+
+Each adult dependent has one resident profile keyed to the adoption event. The physical identity is derived from that same event. The realm and adoption ID determine species and lifespan. The stored profile includes occupation, education, conditioning, provisions, fatigue, an activity decision, a separation flag, and an optional death day. Separation and death are verified against causal events. A branch inherits existing identity and gets an independent copy of activity and residence.
+
+Migrating an adult v5 dependent creates one profile without inventing past education or work. A v5 departed body gains an independent activity record while preserving strength and the departure and death references. Physical bodies without a departure have no such record. Transactions and checksummed envelopes are unchanged.

@@ -114,5 +114,5 @@ test('a dependent is visible in the household after time passes and survives rel
   await page.reload();
   await expect(page.locator('#household')).toContainText('in the care of Kael Ashford');
   await page.getByRole('button', { name: 'Wait 10 years' }).click();
-  await expect(page.locator('#household')).toContainText('Nell Beck contributes provisions');
+  await expect(page.locator('#household')).toContainText('Nell Beck ·');
 });

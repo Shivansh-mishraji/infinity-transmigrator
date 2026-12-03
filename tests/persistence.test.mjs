@@ -91,7 +91,7 @@ test('an existing v1 IndexedDB snapshot passes digest validation before migratio
   });
   const loaded = await saves.load('journey-1');
   assert.equal(loaded.revision, 7);
-  assert.equal(loaded.state.version, 5);
+  assert.equal(loaded.state.version, 6);
   assert.equal(loaded.state.soul.xp, 30);
   assert.equal(loaded.state.bodies[0].entry, 'legacy');
   assert.equal(await saves.save('journey-1', loaded.state, loaded.revision), 8);
