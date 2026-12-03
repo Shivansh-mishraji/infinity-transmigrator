@@ -1,5 +1,5 @@
 import { deposits, facility } from '../../packages/resources/inventory.ts';
-import { meeting, terrain } from '../../content/worlds/terrain.ts';
+import { farm, meeting, realmTerrain } from '../../content/worlds/terrain.ts';
 
 const palettes = [
   ['#223f36', '#527046', '#457f82'],
@@ -12,12 +12,12 @@ const palettes = [
 ];
 const tile = 32;
 
-export function drawMap(canvas: HTMLCanvasElement, realm: number,
+export function drawMap(canvas: HTMLCanvasElement, realm: number, world: string,
   position: { x: number; y: number }, hostPresent: boolean, adult: boolean) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const [ground, wall, water] = palettes[realm];
-  for (const [y, row] of terrain.entries()) {
+  for (const [y, row] of realmTerrain(world).entries()) {
     for (const [x, cell] of Array.from(row).entries()) {
       ctx.fillStyle = cell === '#' ? wall : cell === '~' ? water : ground;
       ctx.fillRect(x * tile, y * tile, tile, tile);
@@ -38,6 +38,10 @@ export function drawMap(canvas: HTMLCanvasElement, realm: number,
   for (const [point, color] of [[deposits.timber, '#dda568'], [deposits.stone, '#b3d8e2'], [facility, '#e6c85f']] as const) {
     ctx.fillStyle = color;
     ctx.fillRect(point.x * tile + 5, point.y * tile + 25, 22, 3);
+  }
+  if (world === 'arcane') {
+    ctx.fillStyle = '#d89f54';
+    for (let row = 0; row < 3; row++) ctx.fillRect(farm.x * tile + 4, farm.y * tile + 8 + row * 5, 24, 2);
   }
   if (hostPresent) figure(meeting.x, meeting.y, '#d9b777');
   if (adult) figure(position.x, position.y, '#8edac4');

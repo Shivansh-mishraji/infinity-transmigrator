@@ -1,3 +1,4 @@
+import { harvest, initialGranary, payRations, wagesFrom, type Wage } from '../resources/granary.ts';
 import { initialInventory, itemId, provisionChange, transact, transferProvisions, workSite, type Item, type Operation } from '../resources/inventory.ts';
 import { emptyPopulation, tickPopulation } from '../families/population.ts';
 import { promote, workResident } from '../families/resident.ts';
@@ -5,13 +6,14 @@ import { names } from '../families/household.ts';
 import { initialSocial, remember } from '../ai/social.ts';
 import { initialActivity, tickActivity } from '../ai/activity.ts';
 import { occupations } from '../../content/worlds/occupations.ts';
-import { isWalkable, spawn } from '../../content/worlds/terrain.ts';
+import { farm, realmWalkable, spawn } from '../../content/worlds/terrain.ts';
 import { arcs } from '../../content/worlds/stories.ts';
 import { worlds } from '../../content/worlds/index.ts';
 import { adulthood, currentLife, embodiedAdult, makeLife, vesselEligibility } from '../souls/index.ts';
 import type { GameState, Timeline, GameEvent } from './schema.ts';
 
 export type Command =
+  | { type: 'farm' }
   | { type: 'resource'; operation: Operation; item: Item }
   | { type: 'move'; direction: keyof typeof directions }
   | { type: 'fork' }
@@ -29,8 +31,8 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:8,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
- s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
+ const s: GameState = {version:9,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(), ...(w.id === 'arcane' ? { granary: initialGranary(), farmPouches: {} } : {}),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
 function event(s: GameState, b: Timeline, world: string, type: GameEvent["type"], data: GameEvent["data"] = {}, parents: string[] = []) {
@@ -42,7 +44,7 @@ function event(s: GameState, b: Timeline, world: string, type: GameEvent["type"]
 export function command(input: GameState, c: Command): GameState {
  const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
  const body = currentLife(s);
- if ((c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
+ if ((c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
    fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
  }
  switch(c.type){
@@ -59,13 +61,28 @@ export function command(input: GameState, c: Command): GameState {
    event(s, b, s.world, 'resource_transaction', { operation: c.operation, item: c.item, life: body.number, x: spot.x, y: spot.y });
    break;
  }
+ case "farm": {
+   const position = w.position ?? spawn;
+   if (s.world !== 'arcane' || !w.granary || position.x !== farm.x || position.y !== farm.y) {
+     fail('Go to the Vesper fields first');
+   }
+   const pouches = w.farmPouches!;
+   if ((pouches[body.number] ?? 0) >= 12 || w.granary.stock === 0) fail('No wage available or ration pouch full');
+   if (body.lifespan - body.ageDays <= 3) fail('The body cannot finish this shift');
+   const account = { provisions: pouches[body.number] ?? 0 };
+   const paid = payRations(w.granary, account, 2);
+   pouches[body.number] = account.provisions;
+   advance(s, 3);
+   event(s, b, s.world, 'farm_shift', { life: body.number, amount: paid, summary: 'Worked a shift in the Vesper fields.' });
+   break;
+ }
  case "move": {
    if (!Object.hasOwn(directions, c.direction)) fail("Unknown direction");
    const [dx, dy] = directions[c.direction];
    const position = w.position ?? spawn;
    const x = position.x + dx;
    const y = position.y + dy;
-   if (!isWalkable(x, y)) return input;
+   if (!realmWalkable(s.world, x, y)) return input;
    w.position = { x, y };
    break;
  }
@@ -159,7 +176,8 @@ function advance(state: GameState, days: number) {
         for (const { body, expires } of formerByBranch.get(schedule.timeline.id) ?? []) {
           if (offset >= expires) continue;
           const actor = { id: `former:${body.number}`, activity: body.independent!, skill: body.strength };
-          tickActivity(actor, schedule.timeline.day, state.seed, 'ordinary');
+          const grain = schedule.timeline.worlds[body.world].granary;
+          tickActivity(actor, schedule.timeline.day, state.seed, 'ordinary', grain ? wagesFrom(grain) : undefined);
           body.strength = actor.skill;
         }
       }
@@ -183,11 +201,16 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
     const prior = world.lastEvent && timeline.events.findLast(item => item.id === world.lastEvent);
     const conditions = prior && prior.type === 'crisis' ? 'crisis' :
       prior && (prior.type === 'crisis_averted' || prior.type === 'negotiated_alliance') ? 'accord' : 'ordinary';
+    const funding = world.granary ? wagesFrom(world.granary) : undefined;
+    if (training && world.granary) {
+      const staffed = world.npcs.some(npc => npc.alive) || world.population?.active.length;
+      if (staffed) harvest(world.granary, conditions === 'crisis' ? 3 : 15);
+    }
     for (const npc of world.npcs) {
       if (!npc.alive) continue;
       if (training && npc.activity) {
         const actor = { id: npc.id, skill: npc.skill, activity: npc.activity };
-        tickActivity(actor, timeline.day, state.seed, conditions);
+        tickActivity(actor, timeline.day, state.seed, conditions, funding);
         npc.skill = actor.skill;
       }
       if (birthday && ++npc.age >= 85) {
@@ -195,11 +218,11 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
         npc.lastCause = event(state, timeline, definition.id, 'death', { npc: npc.id });
       }
     }
-    if (world.household && (training || birthday)) updateHousehold(state, timeline, definition.id, training, conditions);
-    if (training && timeline.day % 60 === 0) meetResidents(state, timeline, definition.id, conditions);
+    if (world.household && (training || birthday)) updateHousehold(state, timeline, definition.id, training, conditions, funding);
+    if (training && timeline.day % 60 === 0) meetResidents(state, timeline, definition.id, conditions, funding);
     if (birthday && timeline.day >= 730 && world.population) {
       tickPopulation(world.population, definition.id, timeline.day, state.seed, conditions,
-        (type, data, parents) => event(state, timeline, definition.id, type, data, parents));
+        (type, data, parents) => event(state, timeline, definition.id, type, data, parents), funding);
     }
     const arc = arcs[definition.id];
     if (world.stage >= arc.days.length || timeline.day < arc.days[world.stage]) continue;
@@ -227,7 +250,7 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
 }
 
 function meetResidents(state: GameState, timeline: Timeline, realm: string,
-  conditions: 'ordinary' | 'accord' | 'crisis') {
+  conditions: 'ordinary' | 'accord' | 'crisis', funding?: Wage) {
   const world = timeline.worlds[realm];
   const [first, second] = world.npcs;
   const social = world.social;
@@ -279,14 +302,15 @@ function meetResidents(state: GameState, timeline: Timeline, realm: string,
   if (first.activity.fatigue > 90 || second.activity.fatigue > 90) return;
   for (const resident of [first.activity, second.activity]) {
     resident.fatigue += 10;
-    provisionChange(resident, Math.min(12 - resident.provisions, world.household ? 2 : 1));
+    if (funding) funding.pay(resident, world.household ? 2 : 1);
+    else provisionChange(resident, Math.min(12 - resident.provisions, world.household ? 2 : 1));
   }
   event(state, timeline, realm, 'shared_work', {
     ...participants, summary: `${first.name} and ${second.name} earn provisions on a shared shift.`,
   }, parents);
 }
 
-function updateHousehold(state: GameState, timeline: Timeline, realm: string, workingMonth: boolean, conditions: Parameters<typeof workResident>[3]) {
+function updateHousehold(state: GameState, timeline: Timeline, realm: string, workingMonth: boolean, conditions: Parameters<typeof workResident>[3], funding?: Wage) {
   const world = timeline.worlds[realm];
   const household = world.household!;
   const name = names[realm];
@@ -342,7 +366,7 @@ function updateHousehold(state: GameState, timeline: Timeline, realm: string, wo
     return;
   }
   if (!workingMonth) return;
-  workResident(resident, timeline.day, state.seed, conditions);
+  workResident(resident, timeline.day, state.seed, conditions, funding);
   if (!resident.separated && (living.length === 0 ||
       (resident.activity.discipline + resident.activity.thrift >= 5 && resident.activity.provisions >= 7))) {
     resident.separated = true;

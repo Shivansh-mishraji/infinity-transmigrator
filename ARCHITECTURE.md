@@ -20,3 +20,10 @@ Forks copy existing timeline state and retain historical event IDs. Simulation c
 The population scheduler updates yearly on the existing timeline clock. Existing household and former-vessel schedulers remain separate. The new activity loop traverses the bounded living population, while indexed lineage and the causal ledger retain archived identities.
 
 The resource package validates two-sided quantity moves and owns pack, locker and site rules. Raw inventory receipts live in the same timeline event ledger as narrative events. Ration work and estate operations share quantity checks while retaining owner-local balances.
+
+
+## Realm releases
+
+The product is developed vertically in the release order listed in FUTURE_REALMS.md. The production browser entry point uses a validated availability manifest. Future realm simulation and saved state remain supported, with unreleased environments hidden in production. Developer mode can exercise them from the Vite development server.
+
+Arcane's authored terrain supplies collision and Canvas rendering. The monthly staffed harvest deposits finite stock into the granary. The existing scheduler serializes wage draws from that same stock. NPCs and farm shifts use checked transfers, and the saved granary reconciles opening stock with harvested stock and payments.

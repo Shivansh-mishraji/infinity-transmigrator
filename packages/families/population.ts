@@ -49,7 +49,7 @@ function individual(seed: number, id: string, day: number, parents: Person[], co
 }
 
 export function tickPopulation(population: Population, realm: string, day: number, seed: number,
-  conditions: Conditions, emit: Emit) {
+  conditions: Conditions, emit: Emit, funding?: Parameters<typeof tickActivity>[4]) {
   const [maturity, fertility, lifespan, catchment] = laws[realm];
   const age = (person: Person) => Math.floor((day - person.born) / daysPerYear);
   const dead = population.active.filter(person => age(person) >= lifespan + Math.floor(person.genome[0] / 25));
@@ -88,7 +88,7 @@ export function tickPopulation(population: Population, realm: string, day: numbe
       continue;
     }
     const actor = { ...person, activity: { ...person.activity } };
-    tickActivity(actor, day, seed, conditions);
+    tickActivity(actor, day, seed, conditions, funding);
     person.skill = actor.skill;
     const { provisions, fatigue } = actor.activity;
     // Activity is sampled yearly here. A long rest between decisions clears accumulated fatigue.

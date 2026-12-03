@@ -49,6 +49,6 @@ export function promote(seed: number, realm: string, dependent: Dependent, educa
 }
 
 export function workResident(resident: Resident, day: number, seed: number,
-  conditions: Parameters<typeof tickActivity>[3]) {
-  tickActivity(resident, day, seed, conditions);
+  conditions: Parameters<typeof tickActivity>[3], funding?: Parameters<typeof tickActivity>[4]) {
+  tickActivity(resident, day, seed, conditions, funding);
 }

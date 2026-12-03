@@ -46,27 +46,20 @@ test('a v0.1 browser save migrates on mobile and direction buttons work', async 
   await expect(page.locator('#location')).toContainText('10, 6');
 });
 
-test('a former life continues aging and newborn reincarnation survives reload', async ({ page }) => {
+test('the Arcane release journey hides unreleased destinations and supports local rebirth', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('status')).toContainText('New journey');
-  await page.getByRole('button', { name: 'Train 30 days' }).click();
-  await expect(page.locator('#status')).toContainText('Soul XP 30');
-  await page.getByLabel('Destination').selectOption('modern');
-  await page.getByRole('button', { name: 'Transmigrate' }).click();
-  await expect(page.locator('#body')).toContainText('Cinder Quay');
-  await page.getByText('Previous lives', { exact: true }).click();
-  await expect(page.locator('#lives')).toContainText('former body lives on');
+  await expect(page.getByLabel('Destination').locator('option')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Transmigrate' })).toBeHidden();
   for (let year = 1; year <= 8; year++) {
     await page.getByRole('button', { name: 'Wait 10 years' }).click();
-    await expect(page.locator('#status')).toContainText(`Day ${30 + year * 3650} ·`);
+    await expect(page.locator('#status')).toContainText(`Day ${year * 3650} ·`);
   }
   await expect(page.locator('#body')).toContainText('Disembodied soul');
-  await expect(page.locator('#lives')).toContainText('Died on day');
-  await page.getByLabel('Destination').selectOption('divine');
   await page.getByRole('button', { name: 'Reincarnate' }).click();
-  await expect(page.locator('#body')).toContainText('The Equinox Court · Age 0');
+  await expect(page.locator('#body')).toContainText('Vesper Archive · Age 0');
   await page.reload();
-  await expect(page.locator('#status')).toContainText('Life 3 · Soul XP 30');
+  await expect(page.locator('#status')).toContainText('Life 2');
   await expect(page.getByRole('button', { name: 'Walk east' })).toBeDisabled();
 });
 
@@ -148,4 +141,30 @@ test('gather finite timber and recover it from the warehouse after reload', asyn
   await expect(page.locator('#item-info')).toContainText('Pack 0 · Warehouse locker 1');
   await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
   await expect(page.locator('#item-info')).toContainText('Pack 1 · Warehouse locker 0');
+});
+
+test('visit the Vesper fields and receive a conserved wage after a three-day shift', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  await expect(page.locator('#realm')).toContainText('Vesper Hollow');
+  const work = page.getByRole('button', { name: 'Work the Vesper fields' });
+  await expect(work).toBeDisabled();
+  await page.getByRole('button', { name: 'Walk south' }).click();
+  await expect(work).toBeEnabled();
+  await work.click();
+  await expect(page.locator('#status')).toContainText('Day 3');
+  await expect(page.locator('#farm-status')).toContainText('Vesper granary 22 rations · Your farm wages 2 / 12');
+  await page.reload();
+  await expect(page.locator('#farm-status')).toContainText('Vesper granary 22 rations · Your farm wages 2 / 12');
+});
+
+test('an unreleased destination save remains exportable without exposing unfinished gameplay', async ({ page }) => {
+  const { create } = await import('../../packages/simulation/index.ts');
+  await page.addInitScript(payload => localStorage.setItem('infinity-production-v1', payload),
+    JSON.stringify(create(17, 'modern')));
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('Imported the previous browser save');
+  await expect(page.locator('#unreleased')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Walk east' })).toBeHidden();
 });

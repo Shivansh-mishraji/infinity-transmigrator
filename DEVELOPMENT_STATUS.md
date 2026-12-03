@@ -1,5 +1,7 @@
 # Development status
 
+Arcane is the sole active production realm. See [Arcane backlog](ARCANE_BACKLOG.md) and [future realm order](FUTURE_REALMS.md).
+
 Base checkpoint `917d3d65ffafd1cd7c333cfd039010910f78e13d` on `production/checkpoint-02`. Social gameplay is developed on `production/relationships`.
 
 | Area | Verified increment | Remaining |
@@ -14,7 +16,7 @@ Base checkpoint `917d3d65ffafd1cd7c333cfd039010910f78e13d` on `production/checkp
 
 ## Next implementation task
 
-Move NPC ration issuance onto finite settlement production. Give farms and warehouses owned ration inventory, make work draw wages from available stock, and make household upkeep and estates debit authoritative stock. Retain the existing personally owned ration quantities exactly during migration. Use source depletion and explicit renewable inputs, and verify that simultaneous work cannot pay from the same stock. Then add equipment slots, unique tools with durability, and a timed reservation-based recipe scheduler.
+Implement the first durable Arcane woodcraft tool. Create a timed bench recipe for a unique tool, bind it to the physical life, add equip and repair, and make the equipped tool affect timber yield or work duration. Verify material accounting, durability and reload. Then link Vesper Hollow to an authored woodland approach and build the first combat encounter.
 
 Current boundaries include shared terrain geometry, time-based body mortality, one vessel per realm and timeline history, and departing bodies that age and eventually die but do not yet choose activities. Newborn time is advanced through waiting until age sixteen. The supported travel model treats the current vessel as accompanying the soul on timeline switches. Multi-arc authored histories, economic and engineering simulation, combat, apocalypse, War of Gods, and release verification remain open.
 
@@ -43,3 +45,11 @@ The settlement register exposes parentage, adoptive care, ancestors, siblings an
 Started at `da2791bc99d8a20f79e3be4c0fa1ab35ea0ead43` on `production/relationships`. Players can walk to finite timber and stone deposits, gather into a mass-limited pack, deposit into their life-owned warehouse locker, withdraw, and turn two timber lengths into one brace at the bench. Actions are recorded in the timeline ledger and inventory is validated by replay. Forks retain the inherited stock and subsequent actions are isolated. Ordinary belongings remain owned by their physical life.
 
 Save v8 keeps all preexisting ration balances in place. They remain the single quantity on each existing resident activity record, with no mirrored copy in player inventory. Resident work, upkeep and estate transfers now use shared checked balance operations. Work still creates rations under the earlier abstract wage model. An actual warehouse wage reserve, conserved sources for wages, NPC ownership of raw materials, whole estates, reservations, equipment, currency, markets and combat remain open. The brace is a single processing action with time advancement; it is not a cancellable scheduled job. The three items use fictional material definitions and gameplay mass.
+
+## Checkpoint 10
+
+Started from remote `36db1f1bfd7784f9203e8e567ce7e745bb62c94b`. Normal production builds offer Arcane only. Existing saves in unreleased realms are retained and exportable. The shared simulation and transmigration remain available for development and compatibility testing.
+
+Vesper Hollow has an authored layout, working fields, finite raw deposits, and bench and warehouse access. Arcane resident wages now debit a shared granary replenished by a bounded staffed harvest. Shortages reduce or prevent wage payments. Player farm shifts exchange three days of time for up to two available rations held in a timeline-local, life-owned pouch. Migration v9 preserves old holdings and relocates legacy Arcane positions only when new geometry obstructs them.
+
+This is a starter village checkpoint. Tool equipment, adjacent exploration, trading, complete Arcane combat and magic, the broader storyline, finished visuals and audio, and release verification remain open.

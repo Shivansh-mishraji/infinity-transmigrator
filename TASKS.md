@@ -1385,3 +1385,11 @@ Partial delivery and the next implementation task are tracked in staging order i
 | Gathering and crafting | Walk to marked sites, spend time gathering, deposit/withdraw, process timber into a mass-conserving brace | Tools, materials science, recipes with reservations, world-specific activities |
 | Household economy and succession | Checked provision debits, credits and paired estate moves preserve existing quantities at migration | Finite wage reserves, unified settlement stock, asset ownership and markets |
 | Persistence | v7 migration, inventory replay and corruption/duplication checks run against the existing transactional save layer | Expanded authoritative histories for NPC wages and production |
+
+## Checkpoint 10 vertical production
+
+[Arcane release backlog](ARCANE_BACKLOG.md) · [Future realm order](FUTURE_REALMS.md)
+
+- Arcane §4 and §23 browser milestone: manifest-limited destination list, old realm save preservation and local reincarnation verified.
+- Arcane §§10–14 and §§19–20 village milestone: Vesper terrain, contextual farm work and Arcane wage accounting verified. Tool, trade and production chain acceptance remain open.
+- §21 persistence: v9 migration retains former inventories and other realms. Legacy Arcane positions blocked by the authored geometry resolve to spawn.

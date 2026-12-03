@@ -55,3 +55,9 @@ See the checkpoint verification below for actual outcomes. The checked-in workfl
 - Strict TypeScript and the production build passed.
 - 44 Node tests passed. New cases cover finite collection, mass limits, ownership after transmigration, fork isolation, legacy conservation, atomic failure and rejected forged stock or duplicate event IDs.
 - 8 Chromium tests passed, including movement to the timber stand, deposit, reload and authorized withdrawal.
+
+## Checkpoint 10 verification
+
+- Strict TypeScript, production build and 47 Node tests passed.
+- Ten Chromium tests passed, including Arcane-only destinations, local reincarnation, old unreleased-save preservation, and a three-day farm shift followed by reload.
+- A browser screenshot of the completed shift was inspected in the Cloud workspace.

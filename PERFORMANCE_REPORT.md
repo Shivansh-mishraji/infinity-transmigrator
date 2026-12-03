@@ -47,3 +47,7 @@ Node 24.22.3 in Cloud. Two timelines, seed 1, 24 inventory actions in one branch
 | Crisis | 9 | 528 | 81 | 34 | 1,334,609 | 0 |
 
 Both runs reached zero timber on the active branch while the root kept twelve lengths. `node --experimental-strip-types tools/measure-resources.mjs` reproduces the workload. Results do not measure a full economy, scheduled crafting queue or multiplayer throughput.
+
+## Checkpoint 10 Vesper resource workload
+
+The same 100-year seed-1 workload with two timelines and 24 inventory actions measured 518 ms of advancement and a 1,358,731-byte save in the supported Arcane case. Eight Arcane residents survived. The crisis case measured 750 ms and 1,334,767 bytes, with no living Arcane residents. These are single samples; no performance trend is inferred.

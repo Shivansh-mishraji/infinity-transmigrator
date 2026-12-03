@@ -13,6 +13,8 @@
       <p id="status"></p>
       <p id="body" aria-live="polite"></p>
     </header>
+    <p id="unreleased" hidden>This journey is in an unreleased realm. You can export it or load another save slot.</p>
+    <div id="realm-play">
     <canvas id="map" width="544" height="320" aria-label="Settlement map. Use arrow keys or the direction buttons to walk."></canvas>
     <p id="location" aria-live="polite"></p>
     <div id="directions" class="controls" aria-label="Movement">
@@ -37,6 +39,7 @@
       <button id="fork">Fork</button>
     </section>
     <p id="dialogue" aria-live="polite" hidden></p>
+    </div>
     <section class="controls" aria-label="Saves">
       <label>Save slot <select id="slot"></select></label>
       <button id="load">Load slot</button>
@@ -46,8 +49,11 @@
     </section>
     <p id="notice" role="status"></p>
     <p id="error" role="alert"></p>
+    <div id="realm-records">
     <details open><summary>Inventory and warehouse</summary>
       <p id="inventory-status"></p>
+      <p id="farm-status"></p>
+      <button id="farm">Work the Vesper fields</button>
       <label>Item <select id="inventory-item"></select></label>
       <p id="item-info"></p>
       <div class="controls">
@@ -56,7 +62,7 @@
         <button id="withdraw">Withdraw</button>
         <button id="craft">Make timber brace</button>
       </div>
-      <p>Gather timber from the marked stand and stone from the quarry. Use the warehouse bench to make a brace.</p>
+      <p>Map: timber stand at 8, 6 · warehouse and bench at 9, 6 · quarry at 11, 6.</p>
     </details>
     <details><summary>Settlement family register</summary>
       <label>Resident <select id="lineage-resident"></select></label>
@@ -65,6 +71,7 @@
     <details><summary>Local residents</summary><p id="household" hidden></p><ul id="residents"></ul></details>
     <details><summary>Previous lives</summary><ol id="lives"></ol></details>
     <details><summary>Timeline history</summary><ol id="history"></ol></details>
+    </div>
   </main>
   <script type="module" src="/apps/game/main.ts"></script>
 </body>

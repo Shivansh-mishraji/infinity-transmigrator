@@ -1,3 +1,5 @@
+import { isActiveRealm } from '../../content/worlds/availability.ts';
+import { farm } from '../../content/worlds/terrain.ts';
 import { items, mass, packLimitGrams, workSite, type Item, type Operation } from '../../packages/resources/inventory.ts';
 import { names } from '../../packages/families/household.ts';
 import { localGreeting } from '../../packages/ai/dialogue.ts';
@@ -22,9 +24,13 @@ const alert = element('error');
 const notice = element('notice');
 const files = element<HTMLInputElement>('import');
 const map = element<HTMLCanvasElement>('map');
-for (const world of worlds) destination.add(new Option(world.title, world.id));
+const development = import.meta.env.DEV && new URLSearchParams(location.search).has('development');
+const accessible = (id: string) => development || isActiveRealm(id);
+for (const world of worlds.filter(world => accessible(world.id))) destination.add(new Option(world.title, world.id));
 for (const [index, slot] of slots.entries()) slotControl.add(new Option('Journey ' + (index + 1), slot));
 destination.value = 'arcane';
+element('travel').hidden = !development;
+element('vessel').hidden = !development;
 
 let state = create();
 let slot: Slot = slots[0];
@@ -52,6 +58,15 @@ function renderInventory() {
   const inventory = world.inventory;
   if (!inventory) return;
   const position = world.position ?? spawn;
+  const grain = world.granary;
+  element('farm-status').hidden = !grain;
+  element('farm').hidden = !grain;
+  if (grain) {
+    const rations = world.farmPouches?.[state.soul.life] ?? 0;
+    element('farm-status').textContent = `Vesper granary ${grain.stock} rations · Your farm wages ${rations} / 12 · Fields at 9, 7`;
+    element<HTMLButtonElement>('farm').disabled = !embodiedAdult(state) ||
+      position.x !== farm.x || position.y !== farm.y || grain.stock === 0 || rations >= 12;
+  }
   const item = inventoryItem.value as Item;
   const owner = String(state.soul.life);
   const empty = { timber: 0, stone: 0, brace: 0 };
@@ -76,6 +91,16 @@ function renderInventory() {
 }
 
 function render() {
+  const active = accessible(state.world);
+  element('realm-play').hidden = !active;
+  element('realm-records').hidden = !active;
+  element('unreleased').hidden = active;
+  if (!active) {
+    element('realm').textContent = 'Unreleased realm';
+    element('status').textContent = `Life ${state.soul.life} · Soul XP ${state.soul.xp}`;
+    element('body').textContent = '';
+    return;
+  }
   renderInventory();
   const branch = state.branches[state.active];
   const instance = branch.worlds[state.world];
@@ -84,6 +109,7 @@ function render() {
   const realm = worlds.findIndex(world => world.id === state.world);
   const adjacent = Math.abs(position.x - meeting.x) + Math.abs(position.y - meeting.y) <= 1;
   element('realm').textContent = worlds[realm].title;
+  if (state.world === 'arcane') element('realm').textContent += ' · Vesper Hollow';
   element('status').textContent = `Day ${branch.day} · Life ${state.soul.life} · Soul XP ${state.soul.xp}`;
   element('location').textContent = `Position ${position.x + 1}, ${position.y + 1}. ` + (host.alive
     ? adjacent ? `${host.name} is within speaking distance.` : `${host.name} awaits by the pool.`
@@ -228,7 +254,7 @@ function render() {
     }
     return line;
   }));
-  drawMap(map, realm, position, host.alive, adult);
+  drawMap(map, realm, state.world, position, host.alive, adult);
 }
 
 async function perform(operation: () => Promise<void>) {
@@ -263,6 +289,8 @@ async function load(nextSlot: Slot) {
 }
 
 function run(action: Command) {
+  if (!accessible(state.world) || ((action.type === 'travel' || action.type === 'reincarnate') &&
+      action.world && !accessible(action.world))) return;
   void perform(async () => {
     const next = command(state, action);
     if (next !== state) await persist(next);
@@ -300,6 +328,7 @@ for (const operation of operations) {
     item: operation === 'craft' ? 'brace' : inventoryItem.value as Item,
   });
 }
+element('farm').onclick = () => run({ type: 'farm' });
 element('train').onclick = () => run({ type: 'train', days: 30 });
 element('advance').onclick = () => run({ type: 'advance', days: 90 });
 element('years').onclick = () => run({ type: 'advance', days: 3650 });
