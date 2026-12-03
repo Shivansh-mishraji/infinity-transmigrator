@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isWalkable } from '../../content/worlds/terrain.ts';
+import { makeLife } from '../souls/index.ts';
 import { worlds } from '../../content/worlds/index.ts';
 
 const count = z.number().int().nonnegative();
@@ -13,10 +14,10 @@ const npc = z.object({
 });
 const incident = z.object({
   id: eventId, day: count, world: realm,
-  type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death',
+  type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
     'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
-    npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
+    summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(),
   }),
   parents: z.array(eventId).max(2),
@@ -31,14 +32,15 @@ const branch = z.object({
     stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
   })),
 });
-export const gameSchema = z.object({
-  version: z.literal(1), seed: z.number().int(), seq: count, active: branchId, world: realm,
+const sharedState = z.object({ seed: z.number().int(), seq: count, active: branchId, world: realm,
   soul: z.object({
     id: z.literal('player'), xp: count, life: count.min(1),
     memories: z.array(z.object({ branch: branchId, world: realm, day: count })),
   }),
   branches: z.record(branchId, branch),
-}).superRefine((state, ctx) => {
+});
+
+function validateHistory(state: z.infer<typeof sharedState>, ctx: z.RefinementCtx) {
   const invalid = (message: string) => ctx.addIssue({ code: 'custom', message });
   const exists = (id: string) => Object.hasOwn(state.branches, id);
   if (!exists('root') || !exists(state.active)) invalid('Missing root or active timeline');
@@ -79,8 +81,57 @@ export const gameSchema = z.object({
       }
     }
   }
+}
+
+const endpoint = z.object({ branch: branchId, day: count, event: eventId });
+const life = z.object({
+  number: count.min(1), branch: branchId, world: realm, enteredDay: count,
+  entry: z.enum(['initial', 'legacy', 'reincarnation', 'transmigration']),
+  ageDays: count, lifespan: count.min(1), strength: count,
+  departure: endpoint.optional(), death: endpoint.optional(),
 });
+
+const legacySchema = sharedState.extend({ version: z.literal(1) }).superRefine(validateHistory);
+export const gameSchema = sharedState.extend({
+  version: z.literal(2), bodies: z.array(life).min(1),
+}).superRefine((state, ctx) => {
+  validateHistory(state, ctx);
+  for (const [index, body] of state.bodies.entries()) {
+    const active = index === state.bodies.length - 1;
+    const entry = state.branches[body.branch];
+    const previous = state.bodies[index - 1];
+    if (!entry || entry.day < body.enteredDay || body.ageDays > body.lifespan ||
+        (body.ageDays === body.lifespan) !== Boolean(body.death) ||
+        (previous && previous.number + 1 !== body.number) ||
+        (active && (body.number !== state.soul.life || body.world !== state.world || body.departure)) ||
+        (!active && !body.departure && !body.death)) {
+      ctx.addIssue({ code: 'custom', message: 'Invalid physical life history' });
+    }
+    for (const [point, type] of [[body.departure, 'body_departure'], [body.death, 'body_death']] as const) {
+      if (!point) continue;
+      if (!state.branches[point.branch]?.events.some(event =>
+        event.id === point.event && event.day === point.day && event.type === type &&
+        event.world === body.world && event.data.life === body.number)) {
+        ctx.addIssue({ code: 'custom', message: 'Missing physical life event' });
+      }
+    }
+  }
+});
+
+export function parseGame(value: unknown): GameState {
+  if (typeof value === 'object' && value !== null && 'version' in value && value.version === 1) {
+    const old = legacySchema.parse(value);
+    return gameSchema.parse({
+      ...old, version: 2,
+      bodies: [makeLife(old.seed, old.soul.life, old.active, old.world, old.branches[old.active].day, 'legacy')],
+    });
+  }
+  return gameSchema.parse(value);
+}
+
 
 export type GameState = z.infer<typeof gameSchema>;
 export type Timeline = GameState['branches'][string];
 export type GameEvent = Timeline['events'][number];
+
+export type Life = z.infer<typeof life>;

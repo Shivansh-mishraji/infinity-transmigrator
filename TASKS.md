@@ -1320,3 +1320,14 @@ Partial delivery and the next implementation task are tracked in staging order i
 - [REQ-33-007](PROJECT_SPEC.md#L1461) Verify and record that the delivered work satisfies this rule. When execution limits are reached, save all progress, record exact remaining tasks and provide the next resumable development checkpoint.
 - [REQ-33-008](PROJECT_SPEC.md#L1463) Verify and record that the delivered work satisfies this rule. Do not respond with another high-level concept document instead of performing actual implementation.
 - [REQ-33-009](PROJECT_SPEC.md#L1465) Verify and record that the delivered work satisfies this rule. The approved objective is the complete production-quality INFINITY: THE TRANSMIGRATOR game.
+
+## Checkpoint 03 verification overlay
+
+| Requirement | Verified progress | Remaining acceptance |
+| --- | --- | --- |
+| REQ-09-001, REQ-09-002, REQ-09-005, REQ-09-007, REQ-09-030 | Permanent identity, XP, memories and physical life records survive death, transition and reload | Full soul mechanics and capacity-limited memory |
+| REQ-09-011, REQ-09-013, REQ-09-014, REQ-09-017 | Realm XP thresholds and single-use vessels, adult entry, newborn rebirth after mortality | Compatibility across world laws and richer eligibility |
+| REQ-09-026, REQ-09-031, REQ-09-033 | Named birthplace and realm origins. Physical strength stays with the previous body, which ages and can die in its departure timeline | Family, possessions, consequential activity after departure |
+| REQ-10-005, REQ-10-028, REQ-10-031 | Player bodies age, die, and gain body-specific strength from time spent training | Population life histories and full biological simulation |
+| §§6 and 8 | One conflict per realm has authored dates, named actors, alternative outcomes and causal links. Tests cover an accord broken by protagonist death | Full arc catalogue, immutable reference timelines, generalized scheduling and broad effects |
+| §§21 and 26 | v1 snapshot migration, v2 round-trip, branched vessel eligibility, player mortality and browser reload exercised | Incremental saves, extended load and compatibility verification |

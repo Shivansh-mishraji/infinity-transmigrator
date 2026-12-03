@@ -1,5 +1,11 @@
 # Changelog
 
+## Checkpoint 03
+
+- Added aging physical lives, recorded deaths, newborn reincarnation, and eligible adult transmigration.
+- Added v1 save migration and a browser life ledger.
+- Authored a scheduled causal conflict for each realm and rendered consequences and causes in the play interface.
+
 ## Checkpoint 02
 
 - Added browser movement, collision and proximity interaction on the settlement map.

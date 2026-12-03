@@ -1,12 +1,15 @@
 import { isWalkable, spawn } from '../../content/worlds/terrain.ts';
+import { arcs } from '../../content/worlds/stories.ts';
 import { worlds } from '../../content/worlds/index.ts';
+import { adulthood, currentLife, draw, embodiedAdult, makeLife, vesselEligibility } from '../souls/index.ts';
 import type { GameState, Timeline, GameEvent } from './schema.ts';
 
 export type Command =
   | { type: 'move'; direction: keyof typeof directions }
-  | { type: 'fork' | 'reincarnate' }
+  | { type: 'fork' }
   | { type: 'switch'; id: string }
   | { type: 'travel'; world: string }
+  | { type: 'reincarnate'; world?: string }
   | { type: 'train' | 'advance'; days: number }
   | { type: 'intervene'; id: string; action: 'help' | 'challenge' };
 
@@ -18,7 +21,7 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:1,seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:2,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:"Raised near the seat of "+w.faction},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:"Lost a livelihood during regional unrest"}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -27,6 +30,10 @@ function event(s: GameState, b: Timeline, world: string, type: GameEvent["type"]
 }
 export function command(input: GameState, c: Command): GameState {
  const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
+ const body = currentLife(s);
+ if ((c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
+   fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
+ }
  switch(c.type){
  case "move": {
    if (!Object.hasOwn(directions, c.direction)) fail("Unknown direction");
@@ -40,14 +47,48 @@ export function command(input: GameState, c: Command): GameState {
  }
  case "fork": {const id="t"+(++s.seq);s.branches[id]={...clone(b),id,parent:b.id,forkDay:b.day};s.active=id;break;}
  case "switch": if(!Object.hasOwn(s.branches,c.id))fail("Unknown timeline");s.active=c.id;break;
- case "travel": if(!Object.hasOwn(b.worlds,c.world))fail("Unknown world");if(s.soul.xp<30)fail("Requires 30 soul XP");s.soul.memories.push({branch:b.id,world:s.world,day:b.day});s.soul.life++;s.world=c.world;event(s,b,s.world,"arrival");break;
- case "train": if(!Number.isInteger(c.days)||c.days<1||c.days>365)fail("Invalid duration");s.soul.xp+=c.days;advance(s,c.days);break;
+ case "travel": {
+   const reason = vesselEligibility(s, c.world);
+   if (reason) fail(reason);
+   if (!body.death && body.ageDays < adulthood) fail('Wait until this body reaches adulthood');
+   if (!body.death) {
+     body.departure = { branch: b.id, day: b.day,
+       event: event(s, b, body.world, 'body_departure', { life: body.number }) };
+     s.soul.memories.push({ branch: b.id, world: body.world, day: b.day });
+   }
+   enterLife(s, b, c.world, 'transmigration');
+   break;
+ }
+ case "train": {
+   if (!Number.isInteger(c.days) || c.days < 1 || c.days > 365) fail('Invalid duration');
+   const practiced = Math.min(c.days, body.lifespan - body.ageDays);
+   body.strength += practiced;
+   s.soul.xp += practiced;
+   advance(s, c.days);
+   break;
+ }
  case "advance": if(!Number.isInteger(c.days)||c.days<1||c.days>3650)fail("Invalid duration");advance(s,c.days);break;
  case "intervene": {const n=w.npcs.find(n=>n.id===c.id);if(!n?.alive)fail("Unavailable character");if(!["help","challenge"].includes(c.action))fail("Unknown action");n.trust+=c.action==="help"?30:-30;const id=event(s,b,s.world,c.action,{npc:n.id});n.lastCause=id;break;}
- case "reincarnate": s.soul.memories.push({branch:b.id,world:s.world,day:b.day});s.soul.life++;event(s,b,s.world,"reincarnation");break;
+ case "reincarnate": {
+   if (!body.death) fail('Reincarnation is available after death');
+   const realm = c.world ?? s.world;
+   if (!Object.hasOwn(b.worlds, realm)) fail('Unknown world');
+   enterLife(s, b, realm, 'reincarnation');
+   break;
+ }
  default: fail("Unknown command");
  }return s;
 }
+function enterLife(state: GameState, timeline: Timeline, world: string, entry: 'reincarnation' | 'transmigration') {
+  state.world = world;
+  state.soul.life++;
+  state.bodies.push(makeLife(state.seed, state.soul.life, timeline.id, world, timeline.day, entry));
+  delete timeline.worlds[world].position;
+  event(state, timeline, world, entry === 'reincarnation' ? 'reincarnation' : 'arrival', {
+    life: state.soul.life,
+  });
+}
+
 function advance(state: GameState, days: number) {
   const schedules = Object.values(state.branches)
     .sort((left, right) => left.id < right.id ? -1 : left.id === right.id ? 0 : 1)
@@ -58,10 +99,20 @@ function advance(state: GameState, days: number) {
       nextBirthday: 365 - timeline.day % 365,
     }));
 
+  const occupied = currentLife(state);
+  const mortalBodies = state.bodies.filter(body => !body.death).map(body => ({
+    body,
+    branch: body === occupied ? state.active : body.departure!.branch,
+    expires: body.lifespan - body.ageDays,
+  })).sort((left, right) => left.expires - right.expires || left.body.number - right.body.number);
+  let deathIndex = 0;
+  const starts = new Map(schedules.map(schedule => [schedule.timeline.id, schedule.start]));
+
   // Dispatch by elapsed time across all timelines so batching cannot reorder event IDs.
   for (;;) {
+    const dueDeath = mortalBodies[deathIndex]?.expires ?? Infinity;
     const offset = schedules.reduce(
-      (next, schedule) => Math.min(next, schedule.nextTraining, schedule.nextBirthday), Infinity,
+      (next, schedule) => Math.min(next, schedule.nextTraining, schedule.nextBirthday), dueDeath,
     );
     if (offset > days) break;
     for (const schedule of schedules) {
@@ -73,7 +124,16 @@ function advance(state: GameState, days: number) {
       schedule.timeline.day = schedule.start + offset;
       updateWorlds(state, schedule.timeline, training, birthday);
     }
+    while (mortalBodies[deathIndex]?.expires === offset) {
+      const { body, branch } = mortalBodies[deathIndex++];
+      const timeline = state.branches[branch];
+      timeline.day = starts.get(branch)! + offset;
+      body.death = { branch, day: timeline.day,
+        event: event(state, timeline, body.world, 'body_death', { life: body.number }) };
+      if (body === occupied) state.soul.memories.push({ branch, world: body.world, day: timeline.day });
+    }
   }
+  for (const { body, expires } of mortalBodies) body.ageDays += Math.min(days, expires);
   for (const { timeline, start } of schedules) timeline.day = start + days;
 }
 
@@ -85,22 +145,30 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
       if (training) npc.skill += trainingGain(state.seed, npc.id, timeline.day);
       if (birthday && ++npc.age >= 85) {
         npc.alive = false;
-        event(state, timeline, definition.id, 'death', { npc: npc.id });
+        npc.lastCause = event(state, timeline, definition.id, 'death', { npc: npc.id });
       }
     }
-    if (timeline.day % 90 !== 0 || world.stage >= 3) continue;
+    const arc = arcs[definition.id];
+    if (world.stage >= arc.days.length || timeline.day < arc.days[world.stage]) continue;
     const [hero, rival] = world.npcs;
-    const allied = hero.alive && hero.trust >= 30;
+    const previous = world.lastEvent && timeline.events.findLast(incident => incident.id === world.lastEvent);
+    const united = hero.alive && hero.trust >= arc.trust;
+    const stableAccord = united && previous && previous.type === 'negotiated_alliance';
+    const outcome: { type: GameEvent['type']; summary: string } = world.stage === 0 ? { type: 'rising_tension', summary: hero.alive ? arc.warning :
+      `Warnings of ${definition.crisis} spread after ${hero.name}’s death.` } :
+      world.stage === 1 ? united ? { type: 'negotiated_alliance', summary: arc.accord } :
+        { type: 'faction_split', summary: rival.alive ? arc.rupture :
+          `The ${definition.faction} fails to agree on a response to the ${definition.crisis}.` } :
+        stableAccord ? { type: 'crisis_averted', summary: arc.resolution } :
+          { type: 'crisis', summary: arc.fallout };
+    if (world.stage === 2 && stableAccord) hero.goal = 'maintain the settlement accord';
+    if (world.stage === 2 && !stableAccord && rival.alive) rival.goal = 'coordinate local recovery';
     world.stage++;
-    const outcomes = [
-      'rising_tension',
-      allied ? 'negotiated_alliance' : 'faction_split',
-      allied ? 'crisis_averted' : 'crisis',
-    ] as const;
-    world.lastEvent = event(state, timeline, definition.id, outcomes[world.stage - 1], {
+    world.lastEvent = event(state, timeline, definition.id, outcome.type, {
       story: definition.title,
       crisis: definition.crisis,
       actor: hero.alive ? hero.id : rival.alive ? rival.id : null,
+      summary: outcome.summary,
     }, [world.lastEvent, hero.lastCause].filter(cause => cause !== undefined));
   }
 }
@@ -108,9 +176,5 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
 // A draw is keyed to a character and day, so linked histories share draws
 // and scheduling or iteration order cannot change anyone's training results.
 function trainingGain(seed: number, characterId: string, day: number): number {
-  let hash = 2166136261;
-  for (const character of `${seed}:${characterId}:${day}`) {
-    hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-  }
-  return 1 + ((hash >>> 0) % 3 === 0 ? 1 : 0);
+  return draw(seed, `${characterId}:${day}`) % 3 === 0 ? 2 : 1;
 }

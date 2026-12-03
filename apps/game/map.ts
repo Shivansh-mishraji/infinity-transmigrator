@@ -12,7 +12,7 @@ const palettes = [
 const tile = 32;
 
 export function drawMap(canvas: HTMLCanvasElement, realm: number,
-  position: { x: number; y: number }, hostPresent: boolean) {
+  position: { x: number; y: number }, hostPresent: boolean, adult: boolean) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const [ground, wall, water] = palettes[realm];
@@ -35,5 +35,5 @@ export function drawMap(canvas: HTMLCanvasElement, realm: number,
     ctx!.fillRect(x * tile + 12, y * tile + 7, 8, 8);
   }
   if (hostPresent) figure(meeting.x, meeting.y, '#d9b777');
-  figure(position.x, position.y, '#8edac4');
+  if (adult) figure(position.x, position.y, '#8edac4');
 }

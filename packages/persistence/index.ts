@@ -1,4 +1,4 @@
-import { gameSchema, type GameState } from '../simulation/schema.ts';
+import { gameSchema, parseGame, type GameState } from '../simulation/schema.ts';
 
 const maxBytes = 5 * 1024 * 1024;
 export const slots = ['journey-1', 'journey-2', 'journey-3'] as const;
@@ -21,7 +21,7 @@ async function digest(payload: string) {
 
 export function importLegacy(payload: string): GameState {
   bytes(payload);
-  return gameSchema.parse(JSON.parse(payload));
+  return parseGame(JSON.parse(payload));
 }
 
 async function encode(state: GameState): Promise<Snapshot> {

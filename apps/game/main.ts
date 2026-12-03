@@ -1,6 +1,8 @@
 import './style.css';
 import { create, command, type Command } from '../../packages/simulation/index.ts';
 import { openSaves, slots, exportSave, importSave, importLegacy, type Slot } from '../../packages/persistence/index.ts';
+import { currentLife, daysPerYear, embodiedAdult, vesselEligibility } from '../../packages/souls/index.ts';
+import { origins } from '../../content/worlds/lives.ts';
 import { worlds } from '../../content/worlds/index.ts';
 import { meeting, spawn } from '../../content/worlds/terrain.ts';
 import { drawMap } from './map.ts';
@@ -26,6 +28,15 @@ let busy = false;
 const database = openSaves();
 void database.catch(() => {}); // Commands report database failures through perform().
 
+function renderVessel() {
+  const origin = origins[destination.value];
+  const reason = vesselEligibility(state, destination.value) ??
+    (!currentLife(state).death && !embodiedAdult(state) ? 'Available at adulthood' : undefined);
+  element('vessel').textContent = `${origin.vessel} · ${reason ?? 'Available'}`;
+  element<HTMLButtonElement>('travel').disabled = Boolean(reason);
+}
+destination.onchange = renderVessel;
+
 function render() {
   const branch = state.branches[state.active];
   const instance = branch.worlds[state.world];
@@ -38,15 +49,43 @@ function render() {
   element('location').textContent = `Position ${position.x + 1}, ${position.y + 1}. ` + (host.alive
     ? adjacent ? `${host.name} is within speaking distance.` : `${host.name} awaits by the pool.`
     : `${host.name} has died.`);
-  help.disabled = !adjacent || !host.alive;
-  timelines.replaceChildren(...Object.keys(state.branches).map(id => new Option(id, id)));
-  timelines.value = state.active;
-  element('history').replaceChildren(...branch.events.slice(-25).reverse().map(event => {
+  const body = currentLife(state);
+  const adult = embodiedAdult(state);
+  const age = Math.floor(body.ageDays / daysPerYear);
+  element('body').textContent = body.death ? 'Disembodied soul · Choose your next life.' :
+    `${origins[body.world].birthplace} · Age ${age} · Physical strength ${body.strength}`;
+  help.disabled = !adult || !adjacent || !host.alive;
+  element<HTMLButtonElement>('train').disabled = !adult;
+  element<HTMLButtonElement>('death').disabled = !body.death;
+  for (const button of element('directions').querySelectorAll('button')) button.disabled = !adult;
+  renderVessel();
+  element('lives').replaceChildren(...state.bodies.slice(0, -1).reverse().map(life => {
     const line = document.createElement('li');
-    line.textContent = `Day ${event.day} · ${event.world} · ${event.type.replaceAll('_', ' ')}`;
+    const origin = origins[life.world];
+    line.textContent = `Life ${life.number} · ${origin.birthplace} · ${life.branch} · ` +
+      (life.death ? `Died on day ${life.death.day} in ${life.death.branch}` :
+        `Departed on day ${life.departure?.day}. The former body lives on.`);
     return line;
   }));
-  drawMap(map, realm, position, host.alive);
+  timelines.replaceChildren(...Object.keys(state.branches).map(id => new Option(id, id)));
+  timelines.value = state.active;
+  const recent = branch.events.slice(-25).reverse();
+  const causes = recent.some(event => event.parents.length)
+    ? new Map(branch.events.map(event => [event.id, event])) : undefined;
+  element('history').replaceChildren(...recent.map(event => {
+    const line = document.createElement('li');
+    line.textContent = `Day ${event.day} · ${event.world} · ${event.type.replaceAll('_', ' ')}` +
+      (event.data.summary ? ` · ${event.data.summary}` : '');
+    for (const id of event.parents) {
+      const cause = causes?.get(id);
+      if (!cause) continue;
+      const caption = document.createElement('small');
+      caption.textContent = ` Day ${cause.day} · ${cause.type.replaceAll('_', ' ')}`;
+      line.append(caption);
+    }
+    return line;
+  }));
+  drawMap(map, realm, position, host.alive, adult);
 }
 
 async function perform(operation: () => Promise<void>) {
@@ -112,7 +151,8 @@ files.onchange = () => {
 };
 element('train').onclick = () => run({ type: 'train', days: 30 });
 element('advance').onclick = () => run({ type: 'advance', days: 90 });
-element('death').onclick = () => run({ type: 'reincarnate' });
+element('years').onclick = () => run({ type: 'advance', days: 3650 });
+element('death').onclick = () => run({ type: 'reincarnate', world: destination.value });
 element('travel').onclick = () => run({ type: 'travel', world: destination.value });
 element('fork').onclick = () => run({ type: 'fork' });
 element('switch').onclick = () => run({ type: 'switch', id: timelines.value });

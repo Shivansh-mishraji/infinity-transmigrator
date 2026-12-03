@@ -72,3 +72,27 @@ test('damaged current snapshot falls back to previous transaction and stays reco
   await corrupt();
   assert.equal((await saves.load('journey-1')).state.seed, 10);
 });
+
+test('an existing v1 IndexedDB snapshot passes digest validation before migration', async t => {
+  const { bodies, ...old } = command(create(), { type: 'train', days: 30 });
+  const payload = JSON.stringify({ ...old, version: 1 });
+  const hashed = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+  const digest = Buffer.from(hashed).toString('hex');
+  const saves = await openSaves('v1-snapshot');
+  t.after(() => saves.close());
+  const opening = indexedDB.open('v1-snapshot', 1);
+  const db = await new Promise(resolve => { opening.onsuccess = () => resolve(opening.result); });
+  t.after(() => db.close());
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction('slots', 'readwrite');
+    transaction.objectStore('slots').put({ slot: 'journey-1', revision: 7, current: { format: 1, payload, digest } });
+    transaction.oncomplete = resolve;
+    transaction.onabort = reject;
+  });
+  const loaded = await saves.load('journey-1');
+  assert.equal(loaded.revision, 7);
+  assert.equal(loaded.state.version, 2);
+  assert.equal(loaded.state.soul.xp, 30);
+  assert.equal(loaded.state.bodies[0].entry, 'legacy');
+  assert.equal(await saves.save('journey-1', loaded.state, loaded.revision), 8);
+});

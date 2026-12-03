@@ -7,3 +7,5 @@ Walk with the arrow keys or direction buttons. Approach the figure by the pool t
 Run `npm run typecheck`, `npm test` and `npm run build`. For the browser suite, install Chromium with `npx playwright install chromium`, then run `npm run test:browser`. Set `INFINITY_CHROMIUM` to use an existing Chromium executable.
 
 The repository contains an in-development checkpoint. See [Development status](DEVELOPMENT_STATUS.md) for shipped behavior and the next task, and [Requirements](TASKS.md) for the full release scope.
+
+Train to increase soul XP and the current body's strength. Select a destination to see whether an adult vessel is available. Transmigration leaves the previous body in its timeline. Wait in ninety-day or ten-year increments. After death, choose a destination and reincarnate as a newborn, then wait until adulthood to resume physical actions. The Previous lives panel shows the bodies left behind.

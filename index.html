@@ -11,6 +11,7 @@
       <p class="title">INFINITY · The Transmigrator</p>
       <h1 id="realm"></h1>
       <p id="status"></p>
+      <p id="body" aria-live="polite"></p>
     </header>
     <canvas id="map" width="544" height="320" aria-label="Settlement map. Use arrow keys or the direction buttons to walk."></canvas>
     <p id="location" aria-live="polite"></p>
@@ -24,9 +25,11 @@
       <button id="help">Offer aid</button>
       <button id="train">Train 30 days</button>
       <button id="advance">Wait 90 days</button>
-      <button id="death">Reincarnate</button>
+      <button id="years">Wait 10 years</button>
       <label>Destination <select id="world"></select></label>
-      <button id="travel">Travel</button>
+      <button id="travel">Transmigrate</button>
+      <button id="death">Reincarnate</button>
+      <p id="vessel"></p>
       <label>Timeline <select id="branch"></select></label>
       <button id="switch">Enter</button>
       <button id="fork">Fork</button>
@@ -40,6 +43,7 @@
     </section>
     <p id="notice" role="status"></p>
     <p id="error" role="alert"></p>
+    <details><summary>Previous lives</summary><ol id="lives"></ol></details>
     <details><summary>Timeline history</summary><ol id="history"></ol></details>
   </main>
   <script type="module" src="/apps/game/main.ts"></script>

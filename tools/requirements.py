@@ -48,4 +48,7 @@ for line_number, line in enumerate(source.splitlines(), 1):
         acceptance = f"Verify and record that the delivered work satisfies this rule. {line}"
     lines.append(f"- {reference} {acceptance}")
 
-(root / "TASKS.md").write_text("\n".join(lines) + "\n")
+target = root / "TASKS.md"
+marker = "\n## Checkpoint 03 verification overlay\n"
+overlay = target.read_text().partition(marker)[2] if target.exists() else ""
+target.write_text("\n".join(lines) + "\n" + (marker + overlay if overlay else ""))
