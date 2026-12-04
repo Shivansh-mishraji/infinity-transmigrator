@@ -1,3 +1,5 @@
+import {archiveGate,archiveEntrance,sealDoor,inscription,library,rune,secret,discovery,archiveRoom,archiveStory,enemies,enemyIds,livingEnemy,target,near,same,ember} from '../../packages/combat/archive.ts';
+import type {ArchiveCommand} from '../../packages/simulation/index.ts';
 import { balmPatch, combatStepMs, distance, enemyName, villageGate, woodlandGate } from '../../packages/combat/woodland.ts';
 import { isActiveRealm } from '../../content/worlds/availability.ts';
 import { farm } from '../../content/worlds/terrain.ts';
@@ -133,14 +135,16 @@ function render() {
   const woods = instance.woodland;
   const inWoods = woods?.visitor === body.number;
   const fighter = woods?.fighters[body.number];
-  const position = inWoods ? woods!.position : instance.position ?? spawn;
+  const archive=instance.archive;
+  const inArchive=archive?.visitor===body.number;
+  const position = inArchive?archive!.position:inWoods ? woods!.position : instance.position ?? spawn;
   const realm = worlds.findIndex(world => world.id === state.world);
   const adjacent = !inWoods && distance(position, meeting) <= 1;
   element('realm').textContent = worlds[realm].title;
-  if (state.world === 'arcane') element('realm').textContent += inWoods ? ' · Alderwake Wood' : ' · Vesper Hollow';
+  if (state.world === 'arcane') element('realm').textContent += inArchive?' · The Forgotten Archive':inWoods ? ' · Alderwake Wood' : ' · Vesper Hollow';
   element('status').textContent = `Day ${branch.day} · Life ${state.soul.life} · Soul XP ${state.soul.xp}`;
-  element('location').textContent = `Position ${position.x + 1}, ${position.y + 1}. ` + (inWoods
-    ? 'West trail: 3, 6. Balm patch: 7, 8.'
+  element('location').textContent = `Position ${position.x + 1}, ${position.y + 1}. ` + (inArchive?archiveRoom(position):inWoods
+    ? 'West trail: 3, 6. Balm patch: 7, 8. Ruined arch: 15, 6.'
     : host.alive ? adjacent ? `${host.name} is within speaking distance.` : `${host.name} awaits by the pool.` : `${host.name} has died.`);
   const age = Math.floor(body.ageDays / daysPerYear);
   element('body').textContent = body.death ? 'Disembodied soul · Choose your next life.' :
@@ -158,8 +162,8 @@ function render() {
   element('settlement-inventory').hidden = inWoods;
   const loadout=combatEquipment(instance.inventory,body.number);
   const combatStatus = element('encounter-status');
-  combatStatus.hidden = !inWoods;
-  if (inWoods && woods && fighter) {
+  combatStatus.hidden = !inWoods||inArchive;
+  if (inWoods && !inArchive && woods && fighter) {
     const condition = woods.enemy.health === 0 ? 'Defeated' : woods.enemy.windup ? 'Preparing strike' :
       woods.enemy.cooldown ? 'Recovering' : 'Alert';
     const wielded=loadout.main?definitionOf(loadout.main[1]).name:'Unarmed';
@@ -180,7 +184,7 @@ function render() {
   };
   for (const [action, allowed] of Object.entries(actions)) {
     const button = element<HTMLButtonElement>('woods-' + action);
-    button.hidden = !inWoods;
+    button.hidden = !inWoods||inArchive;
     button.disabled = !adult || !allowed;
   }
   element('woods-report').hidden = inWoods || !adjacent || !host.alive || woods?.loot !== body.number ||
@@ -188,6 +192,36 @@ function render() {
   element('woods-learn').hidden = inWoods || !adult || !adjacent || !host.alive || host.trust < 30 ||
     Boolean(state.soul.wardLesson) || !branch.events.some(event => event.type === 'woodland_report' && event.data.life === body.number);
   element('woods-rest').hidden = inWoods || !adult || distance(position, facility) !== 0 || !fighter || (fighter.health === 20 && (fighter.magic?.mana ?? 8) === 8);
+  const a=archive;
+  const archivePanel=element('archive-panel');
+  archivePanel.hidden=state.world!=='arcane'||(!inArchive&&!(inWoods&&same(position,archiveGate))&&!(a?.treasure&& !inWoods));
+  const journal=element('quest-journal');
+  journal.textContent=state.world!=='arcane'?'':a?.outcome?'Adventure complete · '+({reveal:'Kael safeguards the warning.',private:'The witness knowledge remains yours.',institution:'The public archive safeguards the Ledger.'}[a.outcome]):a?.treasure?'Return to the village pool and decide the fate of the Witness Ledger.':a?.pacified||a?.enemies.archivist.health===0?'Recover the Witness Ledger in the vault.':a?.rune?'Overcome the Hollow Archivist, or recite the witness oath.':a?.document?'Activate the witness rune or find the lower passage.':a?.sealed?'Study the library catalogue.':a?'Read the inscription and open the witness door.':woods?.loot?'Show the seal to Kael, prepare, then explore the ruined eastern arch.':'Investigate the woodland disturbance. Train and prepare at the village before you leave.';
+  element('archive-lore').textContent=a?.treasure?archiveStory.treasure:a?.rune?archiveStory.rune:a?.document?archiveStory.document:a?.inscription?archiveStory.inscription:'The ruined arch opens into a buried witness hall.';
+  const hud=element('archive-hud');hud.hidden=!inArchive;
+  if(inArchive&&a&&fighter){
+   hud.textContent='Health '+fighter.health+'/20 · Stamina '+fighter.stamina+'/10 · Mana '+(fighter.magic?.mana??8)+'/8 · '+(loadout.main?definitionOf(loadout.main[1]).name:'Unarmed')+(a.cast?' · Casting Ember Bolt':'')+' · '+enemyIds.map(id=>enemies[id].name+' '+(id==='archivist'&&a.pacified?'Pacified':a.enemies[id].health+'/'+enemies[id].hp+(a.enemies[id].windup?' · Telegraph':''))).join(' | ');
+  }
+  const allowed:Record<string,boolean>={
+   enter:inWoods&&!inArchive&&same(position,archiveGate)&&Boolean(a?.sealed||woods?.loot===body.number),
+   leave:inArchive&&same(position,archiveEntrance),
+   read:inArchive&&Boolean(a&&!a.inscription&&near(position,inscription)),
+   unseal:inArchive&&Boolean(a?.inscription&&!a.sealed&&near(position,sealDoor)&&woods?.loot===body.number),
+   study:inArchive&&Boolean(a?.sealed&&!a.document&&near(position,library)),
+   attune:inArchive&&Boolean(a?.document&&!a.rune&&near(position,rune)),
+   find:inArchive&&Boolean(a?.document&&!a.secret&&near(position,secret)),
+   attack:inArchive&&Boolean(a&&fighter&&!fighter.swing&&!fighter.cooldown&&!a.cast&&fighter.stamina>=attackCost(loadout.gear)&&target(a,loadout.gear.weapon.reach)),
+   guard:inArchive&&Boolean(fighter&&!fighter.guard&&!fighter.swing&&fighter.stamina>=2),
+   ward:inArchive&&Boolean(state.soul.wardLesson&&fighter?.magic&&fighter.magic.mana>=4&&!fighter.magic.recovery&&!fighter.magic.remaining&&!fighter.magic.preparing),
+   ember:inArchive&&Boolean(a&&state.soul.emberLesson&&body.strength>=5&&fighter?.magic&&fighter.magic.mana>=ember.cost&&!fighter.magic.recovery&&!fighter.swing&&!a.cast&&target(a,ember.reach)),
+   heal:inArchive&&Boolean(fighter&&fighter.balm&&fighter.health<20),
+   pacify:inArchive&&Boolean(a?.rune&&!a.pacified&&livingEnemy(a,'archivist')&&near(position,a.enemies.archivist)),
+   claim:inArchive&&Boolean(a&&!a.treasure&&(a.pacified||!a.enemies.archivist.health)&&near(position,discovery)),
+   reveal:!inWoods&&adjacent&&Boolean(a?.treasure===body.number&&!a.outcome&&host.alive),
+   private:!inWoods&&adjacent&&Boolean(a?.treasure===body.number&&!a.outcome),
+   institution:!inWoods&&adjacent&&Boolean(a?.treasure===body.number&&!a.outcome&&instance.npcs[1].alive),
+  };
+  for(const [action,enabled] of Object.entries(allowed)){const button=element<HTMLButtonElement>('archive-'+action);button.hidden=!enabled;button.disabled=!adult||!enabled;}
   const household = element('household');
   household.hidden = !instance.household;
   household.textContent = `Shared household · ${instance.npcs.map(npc => npc.name).join(' and ')}`;
@@ -315,7 +349,7 @@ function render() {
     }
     return line;
   }));
-  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods ? woods : undefined);
+  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined);
 }
 
 async function perform(operation: () => Promise<void>) {
@@ -356,7 +390,7 @@ async function load(nextSlot: Slot) {
 
 function run(action: Command) {
   if (busy) {
-    if (!(action.type === 'woodland' && action.action === 'tick')) pendingAction ??= action;
+    if (!((action.type === 'woodland'||action.type==='archive') && action.action === 'tick')) pendingAction ??= action;
     return;
   }
   if (!accessible(state.world) || ((action.type === 'travel' || action.type === 'reincarnate') &&
@@ -408,8 +442,10 @@ for (const operation of operations) {
 for (const action of ['enter', 'leave', 'attack', 'guard', 'loot', 'rest', 'forage', 'heal', 'report', 'learn', 'ward'] as const) {
   element('woods-' + action).onclick = () => run({ type: 'woodland', action });
 }
+for(const action of ['enter','leave','read','unseal','study','attune','find','attack','guard','ward','ember','heal','pacify','claim','reveal','private','institution'] as const){element('archive-'+action).onclick=()=>run({type:'archive',action:action as ArchiveCommand});}
 window.setInterval(() => {
   if (document.hidden || state.world !== 'arcane' || currentLife(state).death) return;
+  if(state.branches[state.active].worlds.arcane.archive?.visitor===state.soul.life){run({type:'archive',action:'tick'});return;}
   if (state.branches[state.active].worlds.arcane.woodland?.visitor === state.soul.life) {
     run({ type: 'woodland', action: 'tick' });
   }

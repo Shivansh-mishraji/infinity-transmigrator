@@ -1,3 +1,4 @@
+import {archiveTerrain,archiveGate,archiveEntrance,sealDoor,runeDoor,secretDoor,inscription,library,rune,secret,discovery,enemyIds,livingEnemy,type Archive} from '../../packages/combat/archive.ts';
 import { balmPatch, villageGate, woodlandGate, woodlandTerrain, type Woodland } from '../../packages/combat/woodland.ts';
 import { deposits, facility } from '../../packages/resources/inventory.ts';
 import { farm, meeting, realmTerrain } from '../../content/worlds/terrain.ts';
@@ -14,11 +15,11 @@ const palettes = [
 const tile = 32;
 
 export function drawMap(canvas: HTMLCanvasElement, realm: number, world: string,
-  position: { x: number; y: number }, hostPresent: boolean, adult: boolean, woods?: Woodland) {
+  position: { x: number; y: number }, hostPresent: boolean, adult: boolean, woods?: Woodland,archive?:Archive) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const [ground, wall, water] = woods ? ['#283b22', '#152c1a', '#385c71'] : palettes[realm];
-  for (const [y, row] of (woods ? woodlandTerrain : realmTerrain(world)).entries()) {
+  const [ground, wall, water] = archive?['#343b46','#131d2b','#456075']:woods ? ['#283b22', '#152c1a', '#385c71'] : palettes[realm];
+  for (const [y, row] of (archive?archiveTerrain:woods ? woodlandTerrain : realmTerrain(world)).entries()) {
     for (const [x, cell] of Array.from(row).entries()) {
       ctx.fillStyle = cell === '#' ? wall : cell === '~' ? water : ground;
       ctx.fillRect(x * tile, y * tile, tile, tile);
@@ -42,8 +43,29 @@ export function drawMap(canvas: HTMLCanvasElement, realm: number, world: string,
     ctx!.fillStyle = '#e2c4a1';
     ctx!.fillRect(x * tile + 12, y * tile + 7, 8, 8);
   }
+  if(archive){
+    const mark=(p:{x:number;y:number},color:string,shape:string)=>{
+      const x=p.x*tile,y=p.y*tile;ctx.fillStyle=color;
+      ctx.fillRect(x+8,y+8,16,16);ctx.fillStyle='#111b28';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(shape,x+16,y+20);
+    };
+    for(const [p,open] of [[sealDoor,archive.sealed],[runeDoor,archive.rune],[secretDoor,archive.secret]] as const)if(!open){ctx.fillStyle='#815846';ctx.fillRect(p.x*tile+2,p.y*tile+2,28,28);}
+    mark(archiveEntrance,'#dfc58a','E');mark(inscription,'#c2ad7d','I');mark(library,'#88c9b8','L');mark(rune,'#b6a0ef','R');mark(secret,'#b99469','S');mark(discovery,archive.treasure?'#54616b':'#eccb78','W');
+    for(const id of enemyIds){
+      const e=archive.enemies[id],x=e.x*tile,y=e.y*tile;
+      if(!livingEnemy(archive,id)){mark(e,'#63766d','✓');continue;}
+      if(id==='wisp'){ctx.fillStyle='#8adeea';ctx.beginPath();ctx.arc(x+16,y+14,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#385678';ctx.fillRect(x+13,y+20,6,7);}
+      else if(id==='archivist'){ctx.fillStyle='#8166b2';ctx.fillRect(x+6,y+9,20,19);ctx.fillStyle='#e5cfa3';ctx.fillRect(x+10,y+3,12,9);ctx.fillStyle='#efb570';ctx.fillRect(x+12,y+6,2,3);ctx.fillRect(x+18,y+6,2,3);}
+      else{ctx.fillStyle='#b58a57';ctx.fillRect(x+7,y+8,18,19);ctx.fillStyle='#21383b';ctx.fillRect(x+10,y+12,12,5);}
+      if(e.windup){ctx.strokeStyle='#ffb067';ctx.lineWidth=2;ctx.strokeRect(x+2,y+2,28,28);}
+    }
+    if(adult)figure(position.x,position.y,'#8edac4');
+    if(archive.cast){ctx.strokeStyle='#ffbd6b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(position.x*tile+16,position.y*tile+16,13,0,Math.PI*2);ctx.stroke();}
+    return;
+  }
   if (woods) {
     const { enemy } = woods;
+    ctx.fillStyle='#b6a0ef';ctx.fillRect(archiveGate.x*tile+5,archiveGate.y*tile+5,22,22);
+    ctx.fillStyle='#17222a';ctx.fillRect(archiveGate.x*tile+10,archiveGate.y*tile+9,12,18);
     ctx.fillStyle = '#cfab79';
     ctx.fillRect(woodlandGate.x * tile + 6, woodlandGate.y * tile + 25, 20, 4);
     if (woods.herbs > 0) {

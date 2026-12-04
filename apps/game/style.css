@@ -10,3 +10,5 @@ button, select { min-height: 44px; background: #23332f; color: inherit; border: 
 button:disabled { opacity: .6; }
 :focus-visible { outline: 2px solid #f9c985; outline-offset: 2px; }
 #error { color: #ffb5a7; }
+
+.quest,#archive-panel {border:1px solid #53685e;border-radius:.6rem;padding:.7rem 1rem;margin:.8rem 0;background:#182524;} .quest h2,#archive-panel h2{font:1.2rem Georgia,serif;color:#e0c58c;margin:.2rem 0;} #archive-hud{color:#aee4d0;} [hidden]{display:none!important;} #directions{justify-content:center;} button:not(:disabled):hover{background:#344c40;}

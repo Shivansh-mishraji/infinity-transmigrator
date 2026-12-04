@@ -1,3 +1,4 @@
+import {archiveGate,archiveEntrance,sealDoor,inscription,library,rune,secret,discovery,archiveStory,initialArchive,archiveWalkable,enemyAt,near,same,stepArchive,beginArchiveAttack,beginArchiveGuard,castEmber,type ArchiveAction} from '../combat/archive.ts';
 import { equipment,type Kind } from '../combat/equipment.ts';
 import { castWard } from '../combat/magic.ts';
 import { balmPatch, distance, initialFighter, initialWoodland, startGuard, startSwing, stepWoodland, villageGate, woodlandGate, woodlandWalkable } from '../combat/woodland.ts';
@@ -15,7 +16,9 @@ import { worlds } from '../../content/worlds/index.ts';
 import { adulthood, currentLife, embodiedAdult, makeLife, vesselEligibility } from '../souls/index.ts';
 import type { GameState, Timeline, GameEvent } from './schema.ts';
 
+export type ArchiveCommand='enter'|'leave'|'read'|'unseal'|'study'|'attune'|'find'|'attack'|'guard'|'ward'|'ember'|'heal'|'tick'|'pacify'|'claim'|'reveal'|'private'|'institution';
 export type Command =
+  | {type:'archive';action:ArchiveCommand}
   | { type: 'woodland'; action: 'enter' | 'leave' | 'attack' | 'guard' | 'tick' | 'loot' | 'rest' | 'forage' | 'heal' | 'report' | 'learn' | 'ward' }
   | { type: 'tool'; operation: ToolOperation; id?: string; kind?:Kind }
   | { type: 'farm' }
@@ -36,7 +39,7 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:13,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:14,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(), ...(w.id === 'arcane' ? { granary: initialGranary(), farmPouches: {} } : {}),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -52,12 +55,103 @@ function settleEquipment(s:GameState,b:Timeline,world:string,life:number,death:s
 export function command(input: GameState, c: Command): GameState {
  const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
  const body = currentLife(s);
- if ((c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
+ if ((c.type === 'archive' || c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
    fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
  }
  const inWoods = w.woodland?.visitor === body.number;
- if (inWoods && !['woodland', 'move', 'fork', 'switch'].includes(c.type)) fail('Return to Vesper Hollow first');
+ const inArchive=w.archive?.visitor===body.number;
+ if(inArchive&&!['archive','move','fork','switch'].includes(c.type))fail('Return to the woodland first');
+ if (inWoods && !['archive','woodland', 'move', 'fork', 'switch'].includes(c.type)) fail('Return to Vesper Hollow first');
  switch(c.type){
+ case "archive":{
+  if(s.world!=='arcane')fail('The Archive is in Alderwake Wood');
+  const woods=w.woodland,player=woods?.fighters[body.number];
+  const previous=(kind:ArchiveAction)=>b.events.findLast(e=>e.type==='archive_event'&&e.data.archiveAction===kind);
+  const record=(kind:ArchiveAction,summary:string,parents:string[]=[])=>event(s,b,s.world,'archive_event',{life:body.number,archiveAction:kind,summary},parents);
+  const cause=(kind:ArchiveAction)=>{const e=previous(kind);if(!e)fail('Missing archive history');return e.id;};
+  if(c.action==='enter'){
+   if(inArchive||!inWoods||!woods||!player||!same(woods.position,archiveGate))fail('Reach the ruined eastern arch in Alderwake');
+   if(!w.archive){
+    const seal=b.events.findLast(e=>e.type==='woodland_loot'&&e.data.life===body.number);
+    if(!seal||woods.loot!==body.number)fail('Recover the brass archive seal first');
+    w.archive=initialArchive();record('discover','Beyond the ruined arch, a buried witness hall lies silent.',[seal.id]);
+   }
+   if(!w.archive.sealed&&woods.loot!==body.number)fail('The unopened archive needs the recovered seal');
+   w.archive.visitor=body.number;w.archive.position={...archiveEntrance};delete w.archive.cast;
+   player.swing=0;player.guard=0;break;
+  }
+  const a=w.archive;
+  if(!a)fail('Discover the Archive first');
+  if(c.action==='reveal'||c.action==='private'||c.action==='institution'){
+   if(inWoods||!near(w.position??spawn,meeting)||a.treasure!==body.number||a.outcome)fail('Return with the Witness Ledger to the village pool');
+   if(c.action==='reveal'&&!w.npcs[0].alive)fail('Kael is no longer available');
+   if(c.action==='institution'&&!w.npcs[1].alive)fail('The steward is no longer available');
+   a.outcome=c.action;
+   const summaries={reveal:'Kael received the Witness Ledger and pledged to teach its warning.',private:'The Witness Ledger was kept private; its lessons strengthened the soul.',institution:'The village steward accepted the Ledger into public custody.'};
+   const id=record(c.action,summaries[c.action],[cause('treasure')]);
+   if(c.action==='private')s.soul.xp+=20;
+   else {const npc=w.npcs[c.action==='reveal'?0:1];npc.trust+=25;npc.lastCause=id;npc.goal=c.action==='reveal'?'Teach the warning of the Forgotten Throne':'Preserve the public Witness Ledger';}
+   break;
+  }
+  if(!inArchive||!woods||!player)fail('Enter the Forgotten Archive');
+  const pos=a.position;
+  if(c.action==='leave'){
+   if(!same(pos,archiveEntrance))fail('Return to the entrance to retreat');
+   delete a.visitor;delete a.cast;player.swing=0;player.guard=0;break;
+  }
+  if(c.action==='read'){
+   if(a.inscription||!near(pos,inscription))fail('Approach the entrance inscription');
+   a.inscription=true;record('inscription',archiveStory.inscription,[cause('discover')]);break;
+  }
+  if(c.action==='unseal'){
+   if(a.sealed||!a.inscription||!near(pos,sealDoor)||woods.loot!==body.number)fail('Read the inscription and bring the seal to the witness door');
+   a.sealed=true;record('seal','The brass seal turned; the witness hall opened.',[cause('inscription')]);break;
+  }
+  if(c.action==='study'){
+   if(!a.sealed||a.document||!near(pos,library))fail('Approach the catalogue in the library');
+   a.document=true;const id=record('document',archiveStory.document,[cause('seal')]);s.soul.emberLesson??=id;break;
+  }
+  if(c.action==='attune'){
+   if(a.rune||!a.document||!near(pos,rune))fail('Study the catalogue and approach the witness rune');
+   a.rune=true;record('rune',archiveStory.rune,[cause('document')]);break;
+  }
+  if(c.action==='find'){
+   if(a.secret||!a.document||!near(pos,secret))fail('The catalogue reveals a catch in the lower stacks');
+   a.secret=true;record('secret','The hidden lower passage opened to the vault.',[cause('document')]);break;
+  }
+  if(c.action==='pacify'){
+   if(a.pacified||!a.enemies.archivist.health||!a.rune||!a.inscription||!near(pos,a.enemies.archivist))fail('Read the witness oath and approach Ilyra');
+   a.pacified=true;a.enemies.archivist.windup=0;a.enemies.archivist.cooldown=0;
+   record('pacify','Ilyra recognized the witness oath and stood aside.',[cause('rune'),cause('inscription')]);break;
+  }
+  if(c.action==='claim'){
+   if(a.treasure||!near(pos,discovery)||(!a.pacified&&a.enemies.archivist.health>0))fail('Resolve the guardian and approach the records vault');
+   a.treasure=body.number;record('treasure',archiveStory.treasure,[cause(a.pacified?'pacify':'archivist')]);break;
+  }
+  const loadout=combatEquipment(w.inventory,body.number);
+  if(c.action==='attack'){if(!beginArchiveAttack(a,player,loadout.gear))return input;break;}
+  if(c.action==='guard'){if(!beginArchiveGuard(player))return input;break;}
+  if(c.action==='ward'){if(!s.soul.wardLesson||!player.magic||!castWard(player.magic))return input;break;}
+  if(c.action==='ember'){if(!castEmber(a,player,Boolean(s.soul.emberLesson),body.strength))return input;break;}
+  if(c.action==='heal'){
+   if(!player.balm||player.health===20)fail('Healing needs a balm leaf and an injury');
+   player.balm--;player.health=Math.min(20,player.health+5);
+   event(s,b,s.world,'woodland_heal',{life:body.number,summary:'Used woodland balm to treat an archive injury.'});break;
+  }
+  if(c.action!=='tick')fail('Unknown archive command');
+  const before=JSON.stringify([a,player]);
+  const result=stepArchive(a,player,body.strength,loadout.gear);
+  for(const entry of [result.weaponHit?loadout.main:undefined,result.shieldHit?loadout.off:undefined,result.armorHit?loadout.body:undefined]){
+   if(!entry||!w.inventory)continue;wearEquipment(w.inventory,body.number,entry[0]);event(s,b,s.world,'equipment_wear',{life:body.number,tool:entry[0]},[entry[0]]);
+  }
+  for(const id of result.defeated)record(id,id==='archivist'?'The Hollow Archivist fell; the witness vault can be approached.':id==='wisp'?'The Ink Wisp dispersed.':'The Brass Indexer stopped.',[cause('discover')]);
+  if(result.died){
+   delete a.visitor;delete a.cast;delete woods.visitor;
+   body.deathCause='combat';body.death={branch:b.id,day:b.day,event:event(s,b,s.world,'body_death',{life:body.number,summary:'Fell within the Forgotten Archive.'})};
+   settleEquipment(s,b,s.world,body.number,body.death.event);s.soul.memories.push({branch:b.id,world:s.world,day:b.day});
+  }else if(before===JSON.stringify([a,player]))return input;
+  break;
+ }
  case "woodland": {
    if (s.world !== 'arcane') fail('The woodland lies beyond Vesper Hollow');
    const position = w.position ?? spawn;
@@ -221,9 +315,10 @@ export function command(input: GameState, c: Command): GameState {
  case "move": {
    if (!Object.hasOwn(directions, c.direction)) fail("Unknown direction");
    const [dx, dy] = directions[c.direction];
-   const position = inWoods ? w.woodland!.position : w.position ?? spawn;
+   const position = inArchive?w.archive!.position:inWoods ? w.woodland!.position : w.position ?? spawn;
    const x = position.x + dx;
    const y = position.y + dy;
+   if(inArchive){const a=w.archive!;if(!archiveWalkable(a,x,y)||enemyAt(a,x,y))return input;a.position={x,y};break;}
    if (inWoods) {
      const woods = w.woodland!;
      if (!woodlandWalkable(x, y) || (woods.enemy.health > 0 && distance({ x, y }, woods.enemy) === 0)) return input;

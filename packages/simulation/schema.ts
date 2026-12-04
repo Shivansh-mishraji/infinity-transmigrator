@@ -1,3 +1,4 @@
+import {archiveSchema,archiveActionSchema,validateArchive,enemyIds} from '../combat/archive.ts';
 import { freshMagic } from '../combat/magic.ts';
 import { woodlandSchema, woodlandWalkable } from '../combat/woodland.ts';
 import { granarySchema, initialGranary, initialRations } from '../resources/granary.ts';
@@ -24,11 +25,11 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','equipment_estate', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','equipment_estate', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(), item: itemId.optional(),
-    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(), toolAction: toolOperation.optional(), tool: eventId.optional(),toolKind:equipmentKind.optional(),
+    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(), toolAction: toolOperation.optional(), tool: eventId.optional(),toolKind:equipmentKind.optional(),archiveAction:archiveActionSchema.optional(),
   }),
   parents: z.array(eventId).max(2),
 });
@@ -38,12 +39,12 @@ const branch = z.object({
   worlds: z.record(realm, z.object({
     position: z.object({ x: count, y: count }).optional(),
     social: socialSchema.optional(), household: eventId.optional(),
-    farmPouches: z.record(z.string().regex(/^[1-9]\d*$/), count.max(12)).optional(), woodland: woodlandSchema.optional(), granary: granarySchema.optional(), inventory: inventorySchema.optional(), population: populationSchema.optional(), resident: residentSchema.optional(), education: count.optional(), dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
+    farmPouches: z.record(z.string().regex(/^[1-9]\d*$/), count.max(12)).optional(), woodland: woodlandSchema.optional(),archive:archiveSchema.optional(), granary: granarySchema.optional(), inventory: inventorySchema.optional(), population: populationSchema.optional(), resident: residentSchema.optional(), education: count.optional(), dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
   })),
 });
 const sharedState = z.object({ seed: z.number().int(), seq: count, active: branchId, world: realm,
   soul: z.object({
-    id: z.literal('player'), xp: count, life: count.min(1), wardLesson: eventId.optional(),
+    id: z.literal('player'), xp: count, life: count.min(1), wardLesson: eventId.optional(),emberLesson:eventId.optional(),
     memories: z.array(z.object({ branch: branchId, world: realm, day: count })),
   }),
   branches: z.record(branchId, branch),
@@ -112,7 +113,7 @@ function validateBodies(state: BodyState, ctx: z.RefinementCtx) {
     const previous = state.bodies[index - 1];
     if (!entry || entry.day < body.enteredDay || body.ageDays > body.lifespan ||
         (body.deathCause ? !body.death || body.world !== 'arcane' || !state.branches[body.death.branch]?.events.some(incident =>
-          incident.id === body.death?.event && incident.data.summary === 'Fell to the Bramble husk.') :
+          incident.id === body.death?.event && ['Fell to the Bramble husk.','Fell within the Forgotten Archive.'].includes(incident.data.summary??'')) :
           (body.ageDays === body.lifespan) !== Boolean(body.death)) ||
         (previous && previous.number + 1 !== body.number) ||
         (active && (body.number !== state.soul.life || body.world !== state.world || body.departure)) ||
@@ -310,10 +311,30 @@ function validateWoodland(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyWoodland = bodyState.extend({ version: z.literal(11) }).superRefine(validateWoodland);
-const currentSchema = bodyState.extend({ version: z.literal(13) }).superRefine((state, ctx) => {
+const currentSchema = bodyState.extend({ version: z.literal(14) }).superRefine((state, ctx) => {
   validateWoodland(state, ctx);
   const lessons = new Set<string>();
+  const emberLessons = new Set<string>();
   for (const timeline of Object.values(state.branches)) {
+    const a=timeline.worlds.arcane.archive,woods=timeline.worlds.arcane.woodland;
+    const history=timeline.events.filter(e=>e.type==='archive_event');
+    const by=(kind:string)=>history.filter(e=>e.data.archiveAction===kind);
+    for(const document of by('document'))emberLessons.add(document.id);
+    const has=(kind:string)=>by(kind).length===1;
+    const precedes=(kind:string,parent:string)=>!has(kind)||(has(parent)&&by(kind)[0].parents.includes(by(parent)[0].id));
+    const invalid=history.some(e=>e.world!=='arcane'||!e.data.archiveAction||!state.bodies.some(b=>b.number===e.data.life&&b.world==='arcane')||by(e.data.archiveAction).length!==1);
+    if(invalid||(!a&&history.length>0)||(a&&(!woods||!validateArchive(a)||!has('discover')||
+      (a.visitor!==undefined&&a.visitor!==woods.visitor)||
+      !timeline.events.some(e=>e.type==='woodland_loot'&&by('discover')[0].parents.includes(e.id)&&e.data.life===by('discover')[0].data.life)||
+      a.inscription!==has('inscription')||a.sealed!==has('seal')||a.document!==has('document')||a.rune!==has('rune')||a.secret!==has('secret')||
+      a.pacified!==has('pacify')||enemyIds.some(id=>(a.enemies[id].health===0)!==has(id))||
+      (a.pacified&&has('archivist'))||Boolean(a.treasure)!==has('treasure')||(a.treasure&&by('treasure')[0].data.life!==a.treasure)||
+      ['reveal','private','institution'].filter(has).length!==Number(Boolean(a.outcome))||(a.outcome&&(!has(a.outcome)||by(a.outcome)[0].data.life!==a.treasure))||
+      !precedes('inscription','discover')||!precedes('seal','inscription')||!precedes('document','seal')||
+      !precedes('rune','document')||!precedes('secret','document')||!precedes('pacify','rune')||
+      !precedes('treasure',a.pacified?'pacify':'archivist')||Boolean(a.outcome&&!precedes(a.outcome,'treasure'))))){
+      ctx.addIssue({code:'custom',message:'Invalid archive adventure history'});
+    }
     for (const lesson of timeline.events.filter(event => event.type === 'ward_lesson')) {
       if (lesson.world !== 'arcane' || lesson.data.npc !== 'arcane:hero' ||
           !timeline.events.some(report => lesson.parents.includes(report.id) && report.type === 'woodland_report' &&
@@ -326,6 +347,7 @@ const currentSchema = bodyState.extend({ version: z.literal(13) }).superRefine((
       ctx.addIssue({ code: 'custom', message: 'Missing body mana state' });
     }
   }
+  if((emberLessons.size>0)!==Boolean(state.soul.emberLesson)||(state.soul.emberLesson&&!emberLessons.has(state.soul.emberLesson)))ctx.addIssue({code:'custom',message:'Invalid Ember Bolt knowledge'});
   if (lessons.size !== Number(Boolean(state.soul.wardLesson)) ||
       (state.soul.wardLesson && !lessons.has(state.soul.wardLesson))) {
     ctx.addIssue({ code: 'custom', message: 'Invalid soul spell knowledge' });
@@ -336,7 +358,7 @@ function migrateMagic(state: BodyState): GameState {
   for (const timeline of Object.values(state.branches)) {
     for (const fighter of Object.values(timeline.worlds.arcane.woodland?.fighters ?? {})) fighter.magic ??= freshMagic();
   }
-  return currentSchema.parse({ ...state, version: 13 });
+  return currentSchema.parse({ ...state, version: 14 });
 }
 
 function migrateArcane(state: BodyState): GameState {
@@ -454,7 +476,7 @@ export function parseGame(value: unknown): GameState {
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 11) {
     return migrateMagic(legacyWoodland.parse(value));
   }
-  if(typeof value==='object'&&value!==null&&'version' in value&&value.version===12)return gameSchema.parse({...value,version:13});
+  if(typeof value==='object'&&value!==null&&'version' in value&&(value.version===12||value.version===13))return gameSchema.parse({...value,version:14});
   return gameSchema.parse(value);
 }
 
