@@ -9,7 +9,7 @@ export const magicSchema = z.object({
   mana: count.max(8),
   preparing: count.max(wardDefinition.preparationSteps),
   remaining: count.max(wardDefinition.durationSteps),
-  recovery: count.max(wardDefinition.cooldownSteps),
+  recovery: count.max(wardDefinition.cooldownSteps),mending:count.max(2).optional(),
 });
 type Magic = z.infer<typeof magicSchema>;
 export const freshMagic = (): Magic => ({ mana: 8, preparing: 0, remaining: 0, recovery: 0 });
@@ -23,7 +23,13 @@ export function castWard(magic: Magic): boolean {
   return true;
 }
 
+export const mendingDefinition={name:'Mending Light',cost:3,windup:2,recovery:8,healing:5} as const;
+export function castMending(magic:Magic,health:number,learned:boolean,strength:number){
+ if(!learned||strength<5||health>=20||magic.mana<3||magic.recovery||magic.preparing||magic.remaining||magic.mending)return false;
+ magic.mana-=3;magic.mending=2;magic.recovery=8;return true;
+}
 export function tickMagic(magic: Magic): boolean {
+  if(magic.mending)magic.mending--;
   if (magic.recovery) magic.recovery--;
   if (magic.preparing && --magic.preparing === 0) magic.remaining = wardDefinition.durationSteps;
   const active = magic.remaining > 0;

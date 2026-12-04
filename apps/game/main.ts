@@ -85,6 +85,15 @@ function renderInventory() {
   const locker = inventory.lockers[owner] ?? empty;
   const carriedMass = mass(pack) + toolMass(inventory, state.soul.life);
   const atBench = position.x === facility.x && position.y === facility.y;
+  const branch=state.branches[state.active];
+  const beneficiary=branch.events.findLast(e=>e.type==='equipment_will'&&e.data.life===state.soul.life&&e.world==='arcane')?.data.npc;
+  const inherited=Object.values(inventory.tools??{}).filter(t=>t.custody==='beneficiary');
+  element('estate-panel').hidden=state.world!=='arcane';
+  element('estate-status').textContent='Equipment will: '+(world.npcs.find(n=>n.id===beneficiary)?.name??'Unclaimed estate')+(inherited.length?' · Inherited gear: '+inherited.map(t=>definitionOf(t).name+' → '+(world.npcs.find(n=>n.id===t.beneficiary)?.name??'Unknown')).join(', '):'');
+  for(const [id,n] of [['hero',world.npcs[0]],['rival',world.npcs[1]]] as const){
+   const button=element<HTMLButtonElement>('will-'+id);button.textContent='Name '+n.name;button.disabled=!atBench||!embodiedAdult(state)||!n.alive;
+  }
+  element<HTMLButtonElement>('will-clear').disabled=!atBench||!embodiedAdult(state)||!beneficiary;
   const market=world.market??initialMarket();
   element('market-panel').hidden=state.world!=='arcane';
   element('market-status').textContent=`Your wallet: ${wallet(market,state.soul.life)} crowns · Merchant purse: ${market.merchant} · Wage treasury: ${market.treasury}`;
@@ -92,7 +101,7 @@ function renderInventory() {
   element<HTMLButtonElement>('market-buy').disabled=!atBench||!embodiedAdult(state)||market.stock[item]===0||wallet(market,state.soul.life)<prices[item].buy||carriedMass+items[item].massGrams>packLimitGrams;
   element<HTMLButtonElement>('market-sell').disabled=!atBench||!embodiedAdult(state)||pack[item]===0||market.merchant<prices[item].sell||market.stock[item]>=stockLimit;
   const previous=toolSelection.value;
-  const owned=Object.entries(inventory.tools??{}).filter(([,t])=>t.life===state.soul.life&&t.custody!=='estate');
+  const owned=Object.entries(inventory.tools??{}).filter(([,t])=>t.life===state.soul.life&&(t.custody==='pack'||t.custody==='locker'));
   toolSelection.replaceChildren(...owned.map(([id,t])=>new Option(`${definitionOf(t).name} ${id} · ${t.durability}/${definitionOf(t).maxDurability} · ${t.custody}`,id)));
   if(owned.some(([id])=>id===previous))toolSelection.value=previous;
   const tool=inventory.tools?.[toolSelection.value],d=tool?definitionOf(tool):undefined;
@@ -179,7 +188,7 @@ function render() {
     const condition = woods.enemy.health === 0 ? 'Defeated' : woods.enemy.windup ? 'Preparing strike' :
       woods.enemy.cooldown ? 'Recovering' : 'Alert';
     const wielded=loadout.main?definitionOf(loadout.main[1]).name:'Unarmed';
-    combatStatus.textContent = `Health ${fighter.health}/20 · Stamina ${fighter.stamina}/10 · ${wielded} · Reach ${loadout.gear.weapon.reach}${loadout.off?' · Shield':''}${loadout.body?' · Armor':''} · Balm ${fighter.balm} · Mana ${fighter.magic?.mana ?? 8}/8 · ${fighter.magic?.preparing ? "Preparing ward · " : fighter.magic?.remaining ? "Ward active · " : ""}${enemyName} ${woods.enemy.health}/14 · ${condition}`;
+    combatStatus.textContent = `Health ${fighter.health}/20 · Stamina ${fighter.stamina}/10 · ${wielded} · Reach ${loadout.gear.weapon.reach}${loadout.off?' · Shield':''}${loadout.body?' · Armor':''} · Balm ${fighter.balm} · Mana ${fighter.magic?.mana ?? 8}/8 · ${fighter.magic?.mending ? "Casting Mending Light · " : fighter.magic?.preparing ? "Preparing ward · " : fighter.magic?.remaining ? "Ward active · " : ""}${enemyName} ${woods.enemy.health}/14 · ${condition}`;
   }
   const gate = element<HTMLButtonElement>('woods-enter');
   gate.hidden = inWoods || state.world !== 'arcane';
@@ -189,6 +198,7 @@ function render() {
     attack: inWoods && Boolean(woods?.enemy.health) && !fighter?.swing && !fighter?.cooldown && (fighter?.stamina ?? 0) >= attackCost(loadout.gear),
     ward: inWoods && Boolean(state.soul.wardLesson && fighter?.magic &&
       fighter.magic.mana >= 4 && !fighter.magic.recovery && !fighter.magic.remaining && !fighter.magic.preparing),
+    mending:inWoods&&Boolean(state.soul.mendingLesson&&body.strength>=5&&fighter&&fighter.health<20&&fighter.magic&&fighter.magic.mana>=3&&!fighter.magic.recovery),
     guard: inWoods && Boolean(woods?.enemy.health) && !fighter?.guard && !fighter?.swing && (fighter?.stamina ?? 0) >= 2,
     loot: inWoods && Boolean(woods && woods.enemy.health === 0 && !woods.loot && distance(position, woods.enemy) <= 1),
     forage: inWoods && distance(position, balmPatch) === 0 && Boolean(woods?.herbs),
@@ -212,7 +222,7 @@ function render() {
   element('archive-lore').textContent=a?.treasure?archiveStory.treasure:a?.rune?archiveStory.rune:a?.document?archiveStory.document:a?.inscription?archiveStory.inscription:'The ruined arch opens into a buried witness hall.';
   const hud=element('archive-hud');hud.hidden=!inArchive;
   if(inArchive&&a&&fighter){
-   hud.textContent='Health '+fighter.health+'/20 · Stamina '+fighter.stamina+'/10 · Mana '+(fighter.magic?.mana??8)+'/8 · '+(loadout.main?definitionOf(loadout.main[1]).name:'Unarmed')+(a.cast?' · Casting Ember Bolt':'')+' · '+enemyIds.map(id=>enemies[id].name+' '+(id==='archivist'&&a.pacified?'Pacified':a.enemies[id].health+'/'+enemies[id].hp+(a.enemies[id].windup?' · Telegraph':''))).join(' | ');
+   hud.textContent='Health '+fighter.health+'/20 · Stamina '+fighter.stamina+'/10 · Mana '+(fighter.magic?.mana??8)+'/8 · '+(loadout.main?definitionOf(loadout.main[1]).name:'Unarmed')+(a.cast?' · Casting Ember Bolt':fighter.magic?.mending?' · Casting Mending Light':'')+' · '+enemyIds.map(id=>enemies[id].name+' '+(id==='archivist'&&a.pacified?'Pacified':a.enemies[id].health+'/'+enemies[id].hp+(a.enemies[id].windup?' · Telegraph':''))).join(' | ');
   }
   const allowed:Record<string,boolean>={
    enter:inWoods&&!inArchive&&same(position,archiveGate)&&Boolean(a?.sealed||woods?.loot===body.number),
@@ -226,6 +236,7 @@ function render() {
    guard:inArchive&&Boolean(fighter&&!fighter.guard&&!fighter.swing&&fighter.stamina>=2),
    ward:inArchive&&Boolean(state.soul.wardLesson&&fighter?.magic&&fighter.magic.mana>=4&&!fighter.magic.recovery&&!fighter.magic.remaining&&!fighter.magic.preparing),
    ember:inArchive&&Boolean(a&&state.soul.emberLesson&&body.strength>=5&&fighter?.magic&&fighter.magic.mana>=ember.cost&&!fighter.magic.recovery&&!fighter.swing&&!a.cast&&target(a,ember.reach)),
+   mending:inArchive&&Boolean(state.soul.mendingLesson&&body.strength>=5&&fighter&&fighter.health<20&&fighter.magic&&fighter.magic.mana>=3&&!fighter.magic.recovery),
    heal:inArchive&&Boolean(fighter&&fighter.balm&&fighter.health<20),
    pacify:inArchive&&Boolean(a?.rune&&!a.pacified&&livingEnemy(a,'archivist')&&near(position,a.enemies.archivist)),
    claim:inArchive&&Boolean(a&&!a.treasure&&(a.pacified||!a.enemies.archivist.health)&&near(position,discovery)),
@@ -420,7 +431,7 @@ function run(action: Command) {
       else if(action.type==='archive'||action.type==='woodland'){
         if(action.action==='attack')feedback('attack');
         else if(action.action==='guard')feedback('guard');
-        else if(action.action==='ward'||action.action==='ember')feedback('spell');
+        else if(action.action==='ward'||action.action==='ember'||action.action==='mending')feedback('spell');
         else if(action.action!=='tick')feedback('notice');
       }else feedback('notice');
     }
@@ -468,6 +479,9 @@ for (const operation of toolActions) {
   });
 }
 inventoryItem.onchange = renderInventory;
+element('will-hero').onclick=()=>run({type:'will',npc:'arcane:hero'});
+element('will-rival').onclick=()=>run({type:'will',npc:'arcane:rival'});
+element('will-clear').onclick=()=>run({type:'will'});
 for(const action of ['buy','sell'] as const)element('market-'+action).onclick=()=>run({type:'trade',action,item:inventoryItem.value as Item});
 for (const operation of operations) {
   element(operation).onclick = () => run({
@@ -476,10 +490,10 @@ for (const operation of operations) {
     item: operation === 'craft' ? 'brace' : inventoryItem.value as Item,
   });
 }
-for (const action of ['enter', 'leave', 'attack', 'guard', 'loot', 'rest', 'forage', 'heal', 'report', 'learn', 'ward'] as const) {
+for (const action of ['enter', 'leave', 'attack', 'guard', 'loot', 'rest', 'forage', 'heal', 'report', 'learn', 'ward','mending'] as const) {
   element('woods-' + action).onclick = () => run({ type: 'woodland', action });
 }
-for(const action of ['enter','leave','read','unseal','study','attune','find','attack','guard','ward','ember','heal','pacify','claim','reveal','private','institution'] as const){element('archive-'+action).onclick=()=>run({type:'archive',action:action as ArchiveCommand});}
+for(const action of ['enter','leave','read','unseal','study','attune','find','attack','guard','ward','ember','mending','heal','pacify','claim','reveal','private','institution'] as const){element('archive-'+action).onclick=()=>run({type:'archive',action:action as ArchiveCommand});}
 window.setInterval(() => {
   if (document.hidden || state.world !== 'arcane' || currentLife(state).death) return;
   if(state.branches[state.active].worlds.arcane.archive?.visitor===state.soul.life){run({type:'archive',action:'tick'});return;}

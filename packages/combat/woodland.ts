@@ -65,7 +65,9 @@ export function stepWoodland(woods: Woodland, player: Fighter, strength: number,
   const gap = distance(woods.position, enemy);
   const beforeEnemy = enemy.health;
   const beforePlayer = player.health;
+  const mending=player.magic?.mending===1;
   const warded = player.magic ? tickMagic(player.magic) : false;
+  if(mending)player.health=Math.min(20,player.health+5);
   if (player.cooldown) player.cooldown--;
   if (player.swing && --player.swing === 0) {
     player.cooldown=gear.weapon.recovery;

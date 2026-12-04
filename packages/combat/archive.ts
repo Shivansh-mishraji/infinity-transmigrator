@@ -94,7 +94,9 @@ export function stepArchive(a:Archive,p:Fighter,strength:number,g:Gear){
   e.health=Math.max(0,e.health-n);
   if(!e.health){e.windup=0;e.cooldown=0;defeated.push(id);}
  };
+ const mending=p.magic?.mending===1;
  const warded=p.magic?tickMagic(p.magic):false;
+ if(mending)p.health=Math.min(20,p.health+5);
  if(p.cooldown)p.cooldown--;
  if(p.swing&&--p.swing===0){
   p.cooldown=g.weapon.recovery;
@@ -139,7 +141,7 @@ export const archiveStory={
  inscription:'Ilyra, last Archivist of the River Court: the throne was a device for enforcing a single history, not a crown. The seal opens the witness hall.',
  document:'The First Witnesses recorded the lives erased by the throne. Ilyra ordered the guardians to preserve evidence, not obey a ruler. Ember Bolt was their emergency lantern and defense.',
  rune:'The witness rune releases the guardian chamber when the catalogue is understood. The hidden lower passage bypasses the Indexer.',
- treasure:'The Witness Ledger proves the court tried to bind every possible future to one sovereign. The Forgotten Throne is a warning, not a prize.',
+ treasure:'The Witness Ledger proves the court tried to bind every possible future to one sovereign. The Forgotten Throne is a warning, not a prize. The Ledger also preserves Mending Light, an emergency healing technique.',
 };
 export function validateArchive(a:Archive){
  return archiveWalkable(a,a.position.x,a.position.y)&&(!a.cast||Boolean(a.visitor))&&

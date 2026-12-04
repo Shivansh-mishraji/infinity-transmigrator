@@ -1,10 +1,10 @@
 import {initialMarket,payCoins,exchange} from '../resources/market.ts';
 import {archiveGate,archiveEntrance,sealDoor,inscription,library,rune,secret,discovery,trapTile,archiveStory,initialArchive,archiveWalkable,enemyAt,near,same,stepArchive,beginArchiveAttack,beginArchiveGuard,castEmber,type ArchiveAction} from '../combat/archive.ts';
 import { equipment,type Kind } from '../combat/equipment.ts';
-import { castWard } from '../combat/magic.ts';
+import { castWard,castMending } from '../combat/magic.ts';
 import { balmPatch, distance, initialFighter, initialWoodland, startGuard, startSwing, stepWoodland, villageGate, woodlandGate, woodlandWalkable } from '../combat/woodland.ts';
 import { harvest, initialGranary, payRations, wagesFrom, type Wage } from '../resources/granary.ts';
-import { combatEquipment, definitionOf, equipmentKind, holdEstate, wearEquipment, facility, handleTool, initialInventory, itemId,tradePack, toolOperation, provisionChange, transact, transferProvisions, workSite, type Item, type Operation, type ToolOperation } from '../resources/inventory.ts';
+import { combatEquipment, definitionOf, equipmentKind, holdEstate, inheritEquipment,wearEquipment, facility, handleTool, initialInventory, itemId,tradePack, toolOperation, provisionChange, transact, transferProvisions, workSite, type Item, type Operation, type ToolOperation } from '../resources/inventory.ts';
 import { emptyPopulation, tickPopulation } from '../families/population.ts';
 import { promote, workResident } from '../families/resident.ts';
 import { names } from '../families/household.ts';
@@ -17,11 +17,12 @@ import { worlds } from '../../content/worlds/index.ts';
 import { adulthood, currentLife, embodiedAdult, makeLife, vesselEligibility } from '../souls/index.ts';
 import type { GameState, Timeline, GameEvent } from './schema.ts';
 
-export type ArchiveCommand='enter'|'leave'|'read'|'unseal'|'study'|'attune'|'find'|'attack'|'guard'|'ward'|'ember'|'heal'|'tick'|'pacify'|'claim'|'reveal'|'private'|'institution';
+export type ArchiveCommand='enter'|'leave'|'read'|'unseal'|'study'|'attune'|'find'|'attack'|'guard'|'ward'|'ember'|'mending'|'heal'|'tick'|'pacify'|'claim'|'reveal'|'private'|'institution';
 export type Command =
+  | {type:'will';npc?:'arcane:hero'|'arcane:rival'}
   | {type:'trade';action:'buy'|'sell';item:Item}
   | {type:'archive';action:ArchiveCommand}
-  | { type: 'woodland'; action: 'enter' | 'leave' | 'attack' | 'guard' | 'tick' | 'loot' | 'rest' | 'forage' | 'heal' | 'report' | 'learn' | 'ward' }
+  | { type: 'woodland'; action: 'enter' | 'leave' | 'attack' | 'guard' | 'tick' | 'loot' | 'rest' | 'forage' | 'heal' | 'report' | 'learn' | 'ward' | 'mending' }
   | { type: 'tool'; operation: ToolOperation; id?: string; kind?:Kind }
   | { type: 'farm' }
   | { type: 'resource'; operation: Operation; item: Item }
@@ -42,7 +43,7 @@ export function create(seed = 1, world = "arcane", name?:string): GameState {
  if(name!==undefined&&(!name.trim()||name.trim().length>40))fail("Choose a name between 1 and 40 characters");
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:15,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",...(name!==undefined?{name:name.trim()}:{}),xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:16,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",...(name!==undefined?{name:name.trim()}:{}),xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(), ...(w.id === 'arcane' ? { granary: initialGranary(), farmPouches: {} } : {}),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -53,12 +54,21 @@ function event(s: GameState, b: Timeline, world: string, type: GameEvent["type"]
  return e.id;
 }
 function settleEquipment(s:GameState,b:Timeline,world:string,life:number,death:string){
- const inventory=b.worlds[world].inventory;if(inventory&&holdEstate(inventory,life))event(s,b,world,'equipment_estate',{life,summary:'Equipment held in the unclaimed estate.'},[death]);
+ const area=b.worlds[world],inventory=area.inventory;
+ if(!inventory||!holdEstate(inventory,life))return;
+ const estate=event(s,b,world,'equipment_estate',{life,summary:'Equipment placed into estate custody.'},[death]);
+ const beneficiary=b.events.findLast(e=>e.type==='equipment_will'&&e.world===world&&e.data.life===life)?.data.npc;
+ if((beneficiary!=='arcane:hero'&&beneficiary!=='arcane:rival')||!area.npcs.some(n=>n.id===beneficiary&&n.alive))return;
+ for(const [id,item] of Object.entries(inventory.tools??{})){
+  if(item.life!==life||item.custody!=='estate')continue;
+  inheritEquipment(inventory,life,id,beneficiary);
+  event(s,b,world,'equipment_inheritance',{life,npc:beneficiary,tool:id,summary:`${definitionOf(item).name} passed to ${area.npcs.find(n=>n.id===beneficiary)!.name} by the recorded will.`},[estate,id]);
+ }
 }
 export function command(input: GameState, c: Command): GameState {
  const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
  const body = currentLife(s);
- if ((c.type === 'trade' || c.type === 'archive' || c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
+ if ((c.type === 'will' || c.type === 'trade' || c.type === 'archive' || c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
    fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
  }
  const inWoods = !body.death&&w.woodland?.visitor === body.number;
@@ -66,6 +76,11 @@ export function command(input: GameState, c: Command): GameState {
  if(inArchive&&!['archive','move','fork','switch'].includes(c.type))fail('Return to the woodland first');
  if (inWoods && !['archive','woodland', 'move', 'fork', 'switch'].includes(c.type)) fail('Return to Vesper Hollow first');
  switch(c.type){
+ case "will":{
+  if(s.world!=='arcane'||distance(w.position??spawn,facility)!==0)fail('Record the will at the village warehouse');
+  if(c.npc!==undefined&&((c.npc!=='arcane:hero'&&c.npc!=='arcane:rival')||!w.npcs.some(n=>n.id===c.npc&&n.alive)))fail('Choose an available beneficiary');
+  event(s,b,s.world,'equipment_will',{life:body.number,npc:c.npc,x:facility.x,y:facility.y,summary:c.npc?'Recorded an equipment beneficiary.':'Revoked the equipment will.'});break;
+ }
  case "trade":{
   if(s.world!=='arcane'||!w.inventory||distance(w.position??spawn,facility)!==0)fail('Visit the Vesper cooperative at the warehouse');
   if(!itemId.safeParse(c.item).success||!['buy','sell'].includes(c.action))fail('Invalid market trade');
@@ -138,13 +153,14 @@ export function command(input: GameState, c: Command): GameState {
   }
   if(c.action==='claim'){
    if(a.treasure||!near(pos,discovery)||(!a.pacified&&a.enemies.archivist.health>0))fail('Resolve the guardian and approach the records vault');
-   a.treasure=body.number;record('treasure',archiveStory.treasure,[cause(a.pacified?'pacify':'archivist')]);break;
+   a.treasure=body.number;const id=record('treasure',archiveStory.treasure,[cause(a.pacified?'pacify':'archivist')]);s.soul.mendingLesson??=id;break;
   }
   const loadout=combatEquipment(w.inventory,body.number);
   if(c.action==='attack'){if(!beginArchiveAttack(a,player,loadout.gear))return input;break;}
   if(c.action==='guard'){if(!beginArchiveGuard(player))return input;break;}
   if(c.action==='ward'){if(!s.soul.wardLesson||!player.magic||!castWard(player.magic))return input;break;}
   if(c.action==='ember'){if(!castEmber(a,player,Boolean(s.soul.emberLesson),body.strength))return input;break;}
+  if(c.action==='mending'){if(!player.magic||!castMending(player.magic,player.health,Boolean(s.soul.mendingLesson),body.strength))return input;break;}
   if(c.action==='heal'){
    if(!player.balm||player.health===20)fail('Healing needs a balm leaf and an injury');
    player.balm--;player.health=Math.min(20,player.health+5);
@@ -223,6 +239,7 @@ export function command(input: GameState, c: Command): GameState {
      player.guard = 0;
      break;
    }
+   if(c.action==='mending'){if(!player.magic||!castMending(player.magic,player.health,Boolean(s.soul.mendingLesson),body.strength))return input;break;}
    if (c.action === 'ward') {
      if (!s.soul.wardLesson || !player.magic || !castWard(player.magic)) return input;
      break;

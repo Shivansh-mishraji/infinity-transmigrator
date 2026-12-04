@@ -26,7 +26,7 @@ export const toolOperation = z.enum(['make', 'equip', 'store', 'retrieve', 'repa
 export type ToolOperation = z.infer<typeof toolOperation>;
 const tools = z.record(z.string().regex(/^e[1-9]\d*$/), z.object({
   life: count.positive(), durability: count.max(5),
-  custody: z.enum(['pack','locker','estate']), equipped: z.boolean(),kind:equipmentKind.optional(),
+  custody: z.enum(['pack','locker','estate','beneficiary']), equipped: z.boolean(),kind:equipmentKind.optional(),beneficiary:z.enum(['arcane:hero','arcane:rival']).optional(),
 }));
 export const inventorySchema = z.object({
   timber: count.max(12), stone: count.max(10),
@@ -75,7 +75,7 @@ export function handleTool(inventory:Inventory,operation:ToolOperation,life:numb
   tools[id]={life,durability:d.maxDurability,custody:'pack',equipped:false,...(kind==='drawknife'?{}:{kind})};return;
  }
  const t=Object.hasOwn(tools,id)?tools[id]:undefined;
- if(!t||t.life!==life||t.custody==='estate')throw new Error('This physical life does not own accessible equipment');
+ if(!t||t.life!==life||t.custody==='estate'||t.custody==='beneficiary')throw new Error('This physical life does not own accessible equipment');
  const d=definitionOf(t);
  switch(operation){
  case 'equip':
@@ -97,7 +97,12 @@ export function wearEquipment(inventory:Inventory,life:number,id:string){
  const t=inventory.tools?.[id];if(!t||t.life!==life||t.custody!=='pack'||!t.equipped||!t.durability)throw new Error('Invalid equipment wear');t.durability--;
 }
 export function holdEstate(inventory:Inventory,life:number){
- let moved=false;for(const t of Object.values(inventory.tools??{}))if(t.life===life&&t.custody!=='estate'){t.custody='estate';t.equipped=false;moved=true;}return moved;
+ let moved=false;for(const t of Object.values(inventory.tools??{}))if(t.life===life&&(t.custody==='pack'||t.custody==='locker')){t.custody='estate';t.equipped=false;moved=true;}return moved;
+}
+
+export function inheritEquipment(inventory:Inventory,life:number,id:string,beneficiary:'arcane:hero'|'arcane:rival'){
+ const t=inventory.tools?.[id];if(!t||t.life!==life||t.custody!=='estate'||t.beneficiary)throw new Error('Invalid or already transferred estate item');
+ t.custody='beneficiary';t.equipped=false;t.beneficiary=beneficiary;
 }
 
 type Balance = { quantity: number; capacity: number };
@@ -186,8 +191,22 @@ export function tradePack(inventory:Inventory,life:number,action:'buy'|'sell',it
 }
 export function inventoryHistory(events: readonly GameEvent[], realm: string, lifeRealms: ReadonlyMap<number, string>) {
   const inventory = initialInventory();
+  const wills=new Map<number,'arcane:hero'|'arcane:rival'|undefined>(),dead=new Set<string>(),deadBodies=new Set<number>();
+  const estates=new Map<number,{id:string;day:number;beneficiary?:'arcane:hero'|'arcane:rival'}>();
   for (const event of events) {
     if (event.world !== realm) continue;
+    if(event.type==='death'&&event.data.npc)dead.add(event.data.npc);
+    if(event.type==='body_death'&&event.data.life)deadBodies.add(event.data.life);
+    if(event.type==='equipment_will'){
+      const {life,npc,x,y}=event.data;
+      if(realm!=='arcane'||!life||lifeRealms.get(life)!==realm||deadBodies.has(life)||x!==facility.x||y!==facility.y||event.parents.length||npc!==undefined&&(npc!=='arcane:hero'&&npc!=='arcane:rival'||dead.has(npc)))throw new Error('Invalid equipment will');
+      wills.set(life,npc as 'arcane:hero'|'arcane:rival'|undefined);continue;
+    }
+    if(event.type==='equipment_inheritance'){
+      const {life,npc,tool}=event.data;const estate=life?estates.get(life):undefined;
+      if(!life||!npc||!tool||!estate||estate.beneficiary!==npc||estate.day!==event.day||dead.has(npc)||event.parents.length!==2||!event.parents.includes(estate.id)||!event.parents.includes(tool))throw new Error('Invalid inheritance receipt');
+      inheritEquipment(inventory,life,tool,estate.beneficiary);continue;
+    }
     if(event.type==='market_event'&&event.data.marketAction!=='wage'){
       const {life,item,marketAction}=event.data;
       if(realm!=='arcane'||!life||lifeRealms.get(life)!==realm||!item||(marketAction!=='buy'&&marketAction!=='sell'))throw new Error('Invalid trade receipt');
@@ -200,7 +219,8 @@ export function inventoryHistory(events: readonly GameEvent[], realm: string, li
     }
     if(event.type==='equipment_estate'){
       const {life}=event.data;
-      if(!life||lifeRealms.get(life)!==realm||!events.some(death=>event.parents.includes(death.id)&&death.type==='body_death'&&death.data.life===life&&death.world===realm)||!holdEstate(inventory,life))throw new Error('Invalid or duplicate estate');
+      if(!life||lifeRealms.get(life)!==realm||estates.has(life)||!events.some(death=>event.parents.includes(death.id)&&death.type==='body_death'&&death.data.life===life&&death.world===realm)||!holdEstate(inventory,life))throw new Error('Invalid or duplicate estate');
+      const beneficiary=wills.get(life);estates.set(life,{id:event.id,day:event.day,beneficiary:beneficiary&&!dead.has(beneficiary)?beneficiary:undefined});
       continue;
     }
     if (event.type === 'tool_transaction') {
@@ -218,5 +238,6 @@ export function inventoryHistory(events: readonly GameEvent[], realm: string, li
     if (event.data.x !== site.x || event.data.y !== site.y) throw new Error('Invalid resource location');
     transact(inventory, operation, item, life);
   }
+  for(const [life,estate] of estates)if(estate.beneficiary&&Object.values(inventory.tools??{}).some(t=>t.life===life&&t.custody==='estate'))throw new Error('Incomplete beneficiary transfer');
   return inventory;
 }

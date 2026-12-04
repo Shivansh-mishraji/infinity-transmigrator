@@ -26,7 +26,7 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event','market_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','equipment_estate', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event','market_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','equipment_estate','equipment_will','equipment_inheritance', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(), item: itemId.optional(),
@@ -45,7 +45,7 @@ const branch = z.object({
 });
 const sharedState = z.object({ seed: z.number().int(), seq: count, active: branchId, world: realm,
   soul: z.object({
-    id: z.literal('player'), name:z.string().trim().min(1).max(40).optional(), xp: count, life: count.min(1), wardLesson: eventId.optional(),emberLesson:eventId.optional(),
+    id: z.literal('player'), name:z.string().trim().min(1).max(40).optional(), xp: count, life: count.min(1), wardLesson: eventId.optional(),emberLesson:eventId.optional(),mendingLesson:eventId.optional(),
     memories: z.array(z.object({ branch: branchId, world: realm, day: count })),
   }),
   branches: z.record(branchId, branch),
@@ -312,10 +312,11 @@ function validateWoodland(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyWoodland = bodyState.extend({ version: z.literal(11) }).superRefine(validateWoodland);
-const currentSchema = bodyState.extend({ version: z.literal(15) }).superRefine((state, ctx) => {
+const currentSchema = bodyState.extend({ version: z.literal(16) }).superRefine((state, ctx) => {
   validateWoodland(state, ctx);
   const lessons = new Set<string>();
   const emberLessons = new Set<string>();
+  const mendingLessons = new Set<string>();
   for (const timeline of Object.values(state.branches)) {
     try{
       const expected=marketHistory(timeline.events,new Map(state.bodies.map(body=>[body.number,body.world])));
@@ -325,6 +326,7 @@ const currentSchema = bodyState.extend({ version: z.literal(15) }).superRefine((
     const history=timeline.events.filter(e=>e.type==='archive_event');
     const by=(kind:string)=>history.filter(e=>e.data.archiveAction===kind);
     for(const document of by('document'))emberLessons.add(document.id);
+    for(const ledger of by('treasure'))mendingLessons.add(ledger.id);
     const has=(kind:string)=>by(kind).length===1;
     const precedes=(kind:string,parent:string)=>!has(kind)||(has(parent)&&by(kind)[0].parents.includes(by(parent)[0].id));
     const invalid=Object.entries(timeline.worlds).some(([id,w])=>id!=='arcane'&&w.archive!==undefined)||history.some(e=>e.world!=='arcane'||!e.data.archiveAction||!state.bodies.some(b=>b.number===e.data.life&&b.world==='arcane')||by(e.data.archiveAction).length!==1);
@@ -352,6 +354,7 @@ const currentSchema = bodyState.extend({ version: z.literal(15) }).superRefine((
       ctx.addIssue({ code: 'custom', message: 'Missing body mana state' });
     }
   }
+  if((mendingLessons.size>0)!==Boolean(state.soul.mendingLesson)||(state.soul.mendingLesson&&!mendingLessons.has(state.soul.mendingLesson)))ctx.addIssue({code:'custom',message:'Invalid Mending Light knowledge'});
   if((emberLessons.size>0)!==Boolean(state.soul.emberLesson)||(state.soul.emberLesson&&!emberLessons.has(state.soul.emberLesson)))ctx.addIssue({code:'custom',message:'Invalid Ember Bolt knowledge'});
   if (lessons.size !== Number(Boolean(state.soul.wardLesson)) ||
       (state.soul.wardLesson && !lessons.has(state.soul.wardLesson))) {
@@ -363,7 +366,7 @@ function migrateMagic(state: BodyState): GameState {
   for (const timeline of Object.values(state.branches)) {
     for (const fighter of Object.values(timeline.worlds.arcane.woodland?.fighters ?? {})) fighter.magic ??= freshMagic();
   }
-  return currentSchema.parse({ ...state, version: 15 });
+  return currentSchema.parse({ ...state, version: 16 });
 }
 
 function migrateArcane(state: BodyState): GameState {
@@ -481,7 +484,12 @@ export function parseGame(value: unknown): GameState {
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 11) {
     return migrateMagic(legacyWoodland.parse(value));
   }
-  if(typeof value==='object'&&value!==null&&'version' in value&&(value.version===12||value.version===13||value.version===14))return gameSchema.parse({...value,version:15});
+  if(typeof value==='object'&&value!==null&&'version' in value&&(value.version===12||value.version===13||value.version===14||value.version===15)){
+    const old=bodyState.parse(value);
+    const first=Object.values(old.branches).flatMap(b=>b.events).filter(e=>e.type==='archive_event'&&e.data.archiveAction==='treasure').sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1)))[0];
+    if(first)old.soul.mendingLesson=first.id;
+    return gameSchema.parse({...old,version:16});
+  }
   return gameSchema.parse(value);
 }
 
