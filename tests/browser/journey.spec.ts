@@ -304,3 +304,25 @@ test('craft and equip a conventional club and keep it across reload',async({page
  await page.reload();await expect(page.locator('#tool-status')).toContainText('Equipped');
  await expect(page.locator('#tool-selection')).toContainText('Wooden club');
 });
+
+test('create a named character, work for crowns, trade and resume the same wallet',async({page})=>{
+ await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
+ await page.getByText('Create a new character',{exact:true}).click();
+ await page.locator('#character-name').fill('Lyra');
+ await page.locator('#character-seed').fill('17');
+ await page.getByRole('button',{name:'Create character'}).click();
+ await expect(page.locator('#body')).toContainText('Lyra');
+ await page.getByRole('button',{name:'Walk south'}).click();
+ await page.getByRole('button',{name:'Work the Vesper fields'}).click();
+ await expect(page.locator('#market-status')).toContainText('Your wallet: 4 crowns');
+ await page.getByRole('button',{name:'Walk north'}).click();
+ await page.getByRole('button',{name:'Buy selected item'}).click();
+ await expect(page.locator('#item-info')).toContainText('Pack 1');
+ await expect(page.locator('#market-status')).toContainText('Your wallet: 0 crowns');
+ await page.getByRole('button',{name:'Sell selected item'}).click();
+ await expect(page.locator('#item-info')).toContainText('Pack 0');
+ await expect(page.locator('#market-status')).toContainText('Your wallet: 2 crowns');
+ await page.reload();
+ await expect(page.locator('#body')).toContainText('Lyra');
+ await expect(page.locator('#market-status')).toContainText('Your wallet: 2 crowns');
+});

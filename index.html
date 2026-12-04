@@ -77,6 +77,7 @@
     </section>
     <p id="dialogue" aria-live="polite" hidden></p>
     </div>
+    <details class="quest"><summary>Create a new character</summary><p>Choose a name and a world seed. The seed determines your initial body traits and simulation history. Select a save slot below before creating.</p><label>Name <input id="character-name" maxlength="40" value="Wanderer"></label> <label>World seed <input id="character-seed" type="number" step="1" value="1"></label> <button id="new-game">Create character</button></details>
     <section class="controls" aria-label="Saves">
       <label>Save slot <select id="slot"></select></label>
       <button id="load">Load slot</button>
@@ -99,6 +100,7 @@
         <button id="withdraw">Withdraw</button>
         <button id="craft">Make timber brace</button>
       </div>
+      <section id="market-panel" class="quest" aria-label="Vesper cooperative"><h2>Vesper cooperative</h2><p>Work the fields for rations and crowns, then trade at the warehouse. The selected inventory item is traded one unit at a time.</p><p id="market-status"></p><p id="market-price"></p><div class="controls"><button id="market-buy">Buy selected item</button><button id="market-sell">Sell selected item</button></div></section>
       <section aria-label="Equipment and crafting">
         <label>Recipe <select id="equipment-recipe"></select></label>
         <p id="equipment-recipe-info"></p>

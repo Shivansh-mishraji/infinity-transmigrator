@@ -173,10 +173,26 @@ export function workSite(operation: Operation, item: Item) {
   return operation === 'gather' && item !== 'brace' ? deposits[item] : facility;
 }
 
+export function tradePack(inventory:Inventory,life:number,action:'buy'|'sell',item:Item){
+ const owner=String(life),pack=inventory.packs[owner]??{timber:0,stone:0,brace:0};
+ if(action==='buy'){
+  if(mass(pack)+toolMass(inventory,life)+items[item].massGrams>packLimitGrams)throw new Error('Not enough pack space');
+  pack[item]++;
+ }else{
+  if(!pack[item])throw new Error('You cannot sell an item you do not own');
+  pack[item]--;
+ }
+ inventory.packs[owner]=pack;
+}
 export function inventoryHistory(events: readonly GameEvent[], realm: string, lifeRealms: ReadonlyMap<number, string>) {
   const inventory = initialInventory();
   for (const event of events) {
     if (event.world !== realm) continue;
+    if(event.type==='market_event'&&event.data.marketAction!=='wage'){
+      const {life,item,marketAction}=event.data;
+      if(realm!=='arcane'||!life||lifeRealms.get(life)!==realm||!item||(marketAction!=='buy'&&marketAction!=='sell'))throw new Error('Invalid trade receipt');
+      tradePack(inventory,life,marketAction,item);continue;
+    }
     if(event.type==='equipment_wear'){
       const {life,tool}=event.data;
       if(realm!=='arcane'||!life||!tool||lifeRealms.get(life)!==realm||!event.parents.includes(tool))throw new Error('Invalid wear receipt');

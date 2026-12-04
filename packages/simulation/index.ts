@@ -1,9 +1,10 @@
+import {initialMarket,payCoins,exchange} from '../resources/market.ts';
 import {archiveGate,archiveEntrance,sealDoor,inscription,library,rune,secret,discovery,archiveStory,initialArchive,archiveWalkable,enemyAt,near,same,stepArchive,beginArchiveAttack,beginArchiveGuard,castEmber,type ArchiveAction} from '../combat/archive.ts';
 import { equipment,type Kind } from '../combat/equipment.ts';
 import { castWard } from '../combat/magic.ts';
 import { balmPatch, distance, initialFighter, initialWoodland, startGuard, startSwing, stepWoodland, villageGate, woodlandGate, woodlandWalkable } from '../combat/woodland.ts';
 import { harvest, initialGranary, payRations, wagesFrom, type Wage } from '../resources/granary.ts';
-import { combatEquipment, definitionOf, equipmentKind, holdEstate, wearEquipment, facility, handleTool, initialInventory, itemId, toolOperation, provisionChange, transact, transferProvisions, workSite, type Item, type Operation, type ToolOperation } from '../resources/inventory.ts';
+import { combatEquipment, definitionOf, equipmentKind, holdEstate, wearEquipment, facility, handleTool, initialInventory, itemId,tradePack, toolOperation, provisionChange, transact, transferProvisions, workSite, type Item, type Operation, type ToolOperation } from '../resources/inventory.ts';
 import { emptyPopulation, tickPopulation } from '../families/population.ts';
 import { promote, workResident } from '../families/resident.ts';
 import { names } from '../families/household.ts';
@@ -18,6 +19,7 @@ import type { GameState, Timeline, GameEvent } from './schema.ts';
 
 export type ArchiveCommand='enter'|'leave'|'read'|'unseal'|'study'|'attune'|'find'|'attack'|'guard'|'ward'|'ember'|'heal'|'tick'|'pacify'|'claim'|'reveal'|'private'|'institution';
 export type Command =
+  | {type:'trade';action:'buy'|'sell';item:Item}
   | {type:'archive';action:ArchiveCommand}
   | { type: 'woodland'; action: 'enter' | 'leave' | 'attack' | 'guard' | 'tick' | 'loot' | 'rest' | 'forage' | 'heal' | 'report' | 'learn' | 'ward' }
   | { type: 'tool'; operation: ToolOperation; id?: string; kind?:Kind }
@@ -36,10 +38,11 @@ const directions = {
 } as const;
 const clone = structuredClone;
 function fail(message: string): never { throw new Error(message); }
-export function create(seed = 1, world = "arcane"): GameState {
+export function create(seed = 1, world = "arcane", name?:string): GameState {
+ if(name!==undefined&&(!name.trim()||name.trim().length>40))fail("Choose a name between 1 and 40 characters");
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:14,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:15,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",...(name!==undefined?{name:name.trim()}:{}),xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(), ...(w.id === 'arcane' ? { granary: initialGranary(), farmPouches: {} } : {}),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -55,7 +58,7 @@ function settleEquipment(s:GameState,b:Timeline,world:string,life:number,death:s
 export function command(input: GameState, c: Command): GameState {
  const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
  const body = currentLife(s);
- if ((c.type === 'archive' || c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
+ if ((c.type === 'trade' || c.type === 'archive' || c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
    fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
  }
  const inWoods = !body.death&&w.woodland?.visitor === body.number;
@@ -63,6 +66,15 @@ export function command(input: GameState, c: Command): GameState {
  if(inArchive&&!['archive','move','fork','switch'].includes(c.type))fail('Return to the woodland first');
  if (inWoods && !['archive','woodland', 'move', 'fork', 'switch'].includes(c.type)) fail('Return to Vesper Hollow first');
  switch(c.type){
+ case "trade":{
+  if(s.world!=='arcane'||!w.inventory||distance(w.position??spawn,facility)!==0)fail('Visit the Vesper cooperative at the warehouse');
+  if(!itemId.safeParse(c.item).success||!['buy','sell'].includes(c.action))fail('Invalid market trade');
+  const market=w.market??=initialMarket();
+  const amount=exchange(market,body.number,c.action,c.item);
+  tradePack(w.inventory,body.number,c.action,c.item);
+  event(s,b,s.world,'market_event',{life:body.number,marketAction:c.action,item:c.item,amount,x:facility.x,y:facility.y,summary:`${c.action==='buy'?'Bought':'Sold'} one ${c.item} for ${amount} crowns.`});
+  break;
+ }
  case "archive":{
   if(s.world!=='arcane')fail('The Archive is in Alderwake Wood');
   const woods=w.woodland,player=woods?.fighters[body.number];
@@ -309,7 +321,9 @@ export function command(input: GameState, c: Command): GameState {
    const paid = payRations(w.granary, account, 2);
    pouches[body.number] = account.provisions;
    advance(s, 3);
-   event(s, b, s.world, 'farm_shift', { life: body.number, amount: paid, summary: 'Worked a shift in the Vesper fields.' });
+   const shift=event(s, b, s.world, 'farm_shift', { life: body.number, amount: paid, summary: 'Worked a shift in the Vesper fields.' });
+   const coins=payCoins(w.market??=initialMarket(),body.number,paid);
+   if(coins)event(s,b,s.world,'market_event',{life:body.number,marketAction:'wage',amount:coins,summary:`The cooperative paid ${coins} crowns for the shift.`},[shift]);
    break;
  }
  case "move": {

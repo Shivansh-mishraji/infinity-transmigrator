@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {create,command} from '../packages/simulation/index.ts';
+import {exportSave,importSave,importLegacy} from '../packages/persistence/index.ts';
+import {initialMarket,exchange,payCoins} from '../packages/resources/market.ts';
+const w=s=>s.branches[s.active].worlds.arcane;
+const walk=(s,direction)=>command(s,{type:'move',direction});
+const trade=(s,action,item='timber')=>command(s,{type:'trade',action,item});
+test('field wages fund atomic purchases and sales with conserved money',async()=>{
+ const initial=create(17,'arcane','Lyra');assert.equal(initial.soul.name,'Lyra');
+ assert.throws(()=>create(1,'arcane',''),/name/);
+ assert.throws(()=>trade(initial,'buy'),/coins/);
+ let s=walk(initial,'south');s=command(s,{type:'farm'});assert.equal(w(s).market.wallets[1],4);
+ assert.throws(()=>trade(s,'buy'),/warehouse/);
+ s=walk(s,'north');const before=structuredClone(s);assert.throws(()=>trade(s,'buy','stone'),/coins/);assert.deepEqual(s,before);
+ s=trade(s,'buy');assert.equal(w(s).inventory.packs[1].timber,1);assert.equal(w(s).market.wallets[1],0);
+ s=trade(s,'sell');assert.equal(w(s).inventory.packs[1].timber,0);assert.equal(w(s).market.wallets[1],2);
+ const m=w(s).market;assert.equal(m.merchant+m.treasury+Object.values(m.wallets).reduce((a,b)=>a+b,0),84);
+ assert.equal(m.stock.timber,4);assert.throws(()=>trade(s,'sell'),/do not own/);
+ assert.deepEqual(await importSave(await exportSave(s)),s);
+ const forged=structuredClone(s);w(forged).market.wallets[1]++;assert.throws(()=>importLegacy(JSON.stringify(forged)),/market accounting/);
+ const old=create();old.version=14;assert.deepEqual(importLegacy(JSON.stringify(old)),create());
+});
+test('finite cooperative reserves and stock, and trade histories diverge only in the active fork',()=>{
+ let s=walk(create(),'south');s=command(s,{type:'farm'});s=walk(s,'north');
+ const fork=command(s,{type:'fork'});const bought=trade(fork,'buy');assert.equal(w(bought).market.wallets[1],0);
+ assert.equal(bought.branches.root.worlds.arcane.market.wallets[1],4);
+ const m=initialMarket();for(let i=0;i<20;i++)payCoins(m,1,2);assert.equal(m.treasury,0);
+ for(let i=0;i<4;i++)exchange(m,1,'buy','timber');assert.equal(m.stock.timber,0);
+ assert.throws(()=>exchange(m,1,'buy','timber'),/stock/);
+});

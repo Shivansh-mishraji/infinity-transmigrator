@@ -1,3 +1,4 @@
+import {initialMarket,prices,wallet,stockLimit} from '../../packages/resources/market.ts';
 import {archiveGate,archiveEntrance,sealDoor,inscription,library,rune,secret,discovery,archiveRoom,archiveStory,enemies,enemyIds,livingEnemy,target,near,same,ember} from '../../packages/combat/archive.ts';
 import type {ArchiveCommand} from '../../packages/simulation/index.ts';
 import { balmPatch, combatStepMs, distance, enemyName, villageGate, woodlandGate } from '../../packages/combat/woodland.ts';
@@ -83,6 +84,12 @@ function renderInventory() {
   const locker = inventory.lockers[owner] ?? empty;
   const carriedMass = mass(pack) + toolMass(inventory, state.soul.life);
   const atBench = position.x === facility.x && position.y === facility.y;
+  const market=world.market??initialMarket();
+  element('market-panel').hidden=state.world!=='arcane';
+  element('market-status').textContent=`Your wallet: ${wallet(market,state.soul.life)} crowns · Merchant purse: ${market.merchant} · Wage treasury: ${market.treasury}`;
+  element('market-price').textContent=`${items[item].name} · Stock ${market.stock[item]} · Buy ${prices[item].buy} / Sell ${prices[item].sell} crowns`;
+  element<HTMLButtonElement>('market-buy').disabled=!atBench||!embodiedAdult(state)||market.stock[item]===0||wallet(market,state.soul.life)<prices[item].buy||carriedMass+items[item].massGrams>packLimitGrams;
+  element<HTMLButtonElement>('market-sell').disabled=!atBench||!embodiedAdult(state)||pack[item]===0||market.merchant<prices[item].sell||market.stock[item]>=stockLimit;
   const previous=toolSelection.value;
   const owned=Object.entries(inventory.tools??{}).filter(([,t])=>t.life===state.soul.life&&t.custody!=='estate');
   toolSelection.replaceChildren(...owned.map(([id,t])=>new Option(`${definitionOf(t).name} ${id} · ${t.durability}/${definitionOf(t).maxDurability} · ${t.custody}`,id)));
@@ -148,7 +155,7 @@ function render() {
     : host.alive ? adjacent ? `${host.name} is within speaking distance.` : `${host.name} awaits by the pool.` : `${host.name} has died.`);
   const age = Math.floor(body.ageDays / daysPerYear);
   element('body').textContent = body.death ? 'Disembodied soul · Choose your next life.' :
-    `${origins[body.world].birthplace} · Age ${age} · Physical strength ${body.strength}`;
+    `${state.soul.name?state.soul.name+' · ':''}${origins[body.world].birthplace} · Age ${age} · Physical strength ${body.strength}`;
   help.disabled = !adult || !adjacent || !host.alive;
   talk.disabled = help.disabled;
   element<HTMLButtonElement>('challenge').disabled = help.disabled;
@@ -402,6 +409,16 @@ function run(action: Command) {
 }
 
 element('load').onclick = () => void perform(() => load(slotControl.value as Slot));
+element('new-game').onclick=()=>void perform(async()=>{
+ const name=element<HTMLInputElement>('character-name').value.trim();
+ const seed=element<HTMLInputElement>('character-seed').valueAsNumber;
+ const next=create(seed,'arcane',name);
+ const target=slotControl.value as Slot;
+ const previous=await (await database).load(target);
+ if(previous&&!confirm('Replace this save slot with a new character? Export the old journey first.'))return;
+ slot=target;revision=previous?.revision??0;recovered=previous?.recovered??false;
+ await persist(next);notice.textContent='New journey created for '+name+'.';
+});
 element('save').onclick = () => void perform(async () => {
   await persist(state);
   notice.textContent = 'Journey saved.';
@@ -432,6 +449,7 @@ for (const operation of toolActions) {
   });
 }
 inventoryItem.onchange = renderInventory;
+for(const action of ['buy','sell'] as const)element('market-'+action).onclick=()=>run({type:'trade',action,item:inventoryItem.value as Item});
 for (const operation of operations) {
   element(operation).onclick = () => run({
     type: 'resource',

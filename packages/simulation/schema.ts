@@ -1,3 +1,4 @@
+import {marketSchema,marketActionSchema,marketHistory} from '../resources/market.ts';
 import {archiveSchema,archiveActionSchema,validateArchive,enemyIds} from '../combat/archive.ts';
 import { freshMagic } from '../combat/magic.ts';
 import { woodlandSchema, woodlandWalkable } from '../combat/woodland.ts';
@@ -25,11 +26,11 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','equipment_estate', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event','market_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','equipment_estate', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(), item: itemId.optional(),
-    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(), toolAction: toolOperation.optional(), tool: eventId.optional(),toolKind:equipmentKind.optional(),archiveAction:archiveActionSchema.optional(),
+    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(), toolAction: toolOperation.optional(), tool: eventId.optional(),toolKind:equipmentKind.optional(),archiveAction:archiveActionSchema.optional(),marketAction:marketActionSchema.optional(),
   }),
   parents: z.array(eventId).max(2),
 });
@@ -39,12 +40,12 @@ const branch = z.object({
   worlds: z.record(realm, z.object({
     position: z.object({ x: count, y: count }).optional(),
     social: socialSchema.optional(), household: eventId.optional(),
-    farmPouches: z.record(z.string().regex(/^[1-9]\d*$/), count.max(12)).optional(), woodland: woodlandSchema.optional(),archive:archiveSchema.optional(), granary: granarySchema.optional(), inventory: inventorySchema.optional(), population: populationSchema.optional(), resident: residentSchema.optional(), education: count.optional(), dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
+    farmPouches: z.record(z.string().regex(/^[1-9]\d*$/), count.max(12)).optional(), woodland: woodlandSchema.optional(),archive:archiveSchema.optional(),market:marketSchema.optional(), granary: granarySchema.optional(), inventory: inventorySchema.optional(), population: populationSchema.optional(), resident: residentSchema.optional(), education: count.optional(), dependent: z.object({ id: eventId, guardian: z.string(), admitted: count, adult: z.boolean() }).optional(), stage: count.max(3), npcs: z.tuple([npc, npc]), lastEvent: eventId.optional(),
   })),
 });
 const sharedState = z.object({ seed: z.number().int(), seq: count, active: branchId, world: realm,
   soul: z.object({
-    id: z.literal('player'), xp: count, life: count.min(1), wardLesson: eventId.optional(),emberLesson:eventId.optional(),
+    id: z.literal('player'), name:z.string().trim().min(1).max(40).optional(), xp: count, life: count.min(1), wardLesson: eventId.optional(),emberLesson:eventId.optional(),
     memories: z.array(z.object({ branch: branchId, world: realm, day: count })),
   }),
   branches: z.record(branchId, branch),
@@ -311,11 +312,15 @@ function validateWoodland(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyWoodland = bodyState.extend({ version: z.literal(11) }).superRefine(validateWoodland);
-const currentSchema = bodyState.extend({ version: z.literal(14) }).superRefine((state, ctx) => {
+const currentSchema = bodyState.extend({ version: z.literal(15) }).superRefine((state, ctx) => {
   validateWoodland(state, ctx);
   const lessons = new Set<string>();
   const emberLessons = new Set<string>();
   for (const timeline of Object.values(state.branches)) {
+    try{
+      const expected=marketHistory(timeline.events,new Map(state.bodies.map(body=>[body.number,body.world])));
+      if(JSON.stringify(expected)!==JSON.stringify(timeline.worlds.arcane.market)||Object.entries(timeline.worlds).some(([id,w])=>id!=='arcane'&&w.market!==undefined))throw new Error('Market differs from ledger');
+    }catch{ctx.addIssue({code:'custom',message:'Invalid market accounting'});}
     const a=timeline.worlds.arcane.archive,woods=timeline.worlds.arcane.woodland;
     const history=timeline.events.filter(e=>e.type==='archive_event');
     const by=(kind:string)=>history.filter(e=>e.data.archiveAction===kind);
@@ -358,7 +363,7 @@ function migrateMagic(state: BodyState): GameState {
   for (const timeline of Object.values(state.branches)) {
     for (const fighter of Object.values(timeline.worlds.arcane.woodland?.fighters ?? {})) fighter.magic ??= freshMagic();
   }
-  return currentSchema.parse({ ...state, version: 14 });
+  return currentSchema.parse({ ...state, version: 15 });
 }
 
 function migrateArcane(state: BodyState): GameState {
@@ -476,7 +481,7 @@ export function parseGame(value: unknown): GameState {
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 11) {
     return migrateMagic(legacyWoodland.parse(value));
   }
-  if(typeof value==='object'&&value!==null&&'version' in value&&(value.version===12||value.version===13))return gameSchema.parse({...value,version:14});
+  if(typeof value==='object'&&value!==null&&'version' in value&&(value.version===12||value.version===13||value.version===14))return gameSchema.parse({...value,version:15});
   return gameSchema.parse(value);
 }
 
