@@ -1,5 +1,5 @@
 import {initialMarket,payCoins,exchange} from '../resources/market.ts';
-import {archiveGate,archiveEntrance,sealDoor,inscription,library,rune,secret,discovery,archiveStory,initialArchive,archiveWalkable,enemyAt,near,same,stepArchive,beginArchiveAttack,beginArchiveGuard,castEmber,type ArchiveAction} from '../combat/archive.ts';
+import {archiveGate,archiveEntrance,sealDoor,inscription,library,rune,secret,discovery,trapTile,archiveStory,initialArchive,archiveWalkable,enemyAt,near,same,stepArchive,beginArchiveAttack,beginArchiveGuard,castEmber,type ArchiveAction} from '../combat/archive.ts';
 import { equipment,type Kind } from '../combat/equipment.ts';
 import { castWard } from '../combat/magic.ts';
 import { balmPatch, distance, initialFighter, initialWoodland, startGuard, startSwing, stepWoodland, villageGate, woodlandGate, woodlandWalkable } from '../combat/woodland.ts';
@@ -332,7 +332,19 @@ export function command(input: GameState, c: Command): GameState {
    const position = inArchive?w.archive!.position:inWoods ? w.woodland!.position : w.position ?? spawn;
    const x = position.x + dx;
    const y = position.y + dy;
-   if(inArchive){const a=w.archive!;if(!archiveWalkable(a,x,y)||enemyAt(a,x,y))return input;a.position={x,y};break;}
+   if(inArchive){
+     const a=w.archive!;if(!archiveWalkable(a,x,y)||enemyAt(a,x,y))return input;a.position={x,y};
+     if(!a.rune&&!a.trapSprung&&same(a.position,trapTile)){
+       const p=w.woodland!.fighters[body.number],warded=Boolean(p.magic?.remaining);
+       a.trapSprung=true;p.health=Math.max(0,p.health-(warded?0:3));
+       const parent=b.events.findLast(e=>e.type==='archive_event'&&e.data.archiveAction==='seal')!;
+       event(s,b,s.world,'archive_event',{life:body.number,archiveAction:'hazard',summary:warded?'Vesper Ward absorbed a floor rune discharge.':'An unstable floor rune discharged and caused an injury.'},[parent.id]);
+       if(!p.health){delete a.visitor;delete a.cast;delete w.woodland!.visitor;body.deathCause='combat';
+         body.death={branch:b.id,day:b.day,event:event(s,b,s.world,'body_death',{life:body.number,summary:'Fell within the Forgotten Archive.'})};
+         settleEquipment(s,b,s.world,body.number,body.death.event);s.soul.memories.push({branch:b.id,world:s.world,day:b.day});}
+     }
+     break;
+   }
    if (inWoods) {
      const woods = w.woodland!;
      if (!woodlandWalkable(x, y) || (woods.enemy.health > 0 && distance({ x, y }, woods.enemy) === 0)) return input;

@@ -332,7 +332,7 @@ const currentSchema = bodyState.extend({ version: z.literal(15) }).superRefine((
       (a.visitor!==undefined&&a.visitor!==woods.visitor)||
       !timeline.events.some(e=>e.type==='woodland_loot'&&by('discover')[0].parents.includes(e.id)&&e.data.life===by('discover')[0].data.life)||
       a.inscription!==has('inscription')||a.sealed!==has('seal')||a.document!==has('document')||a.rune!==has('rune')||a.secret!==has('secret')||
-      a.pacified!==has('pacify')||enemyIds.some(id=>(a.enemies[id].health===0)!==has(id))||
+      Boolean(a.trapSprung)!==has('hazard')||!precedes('hazard','seal')||a.pacified!==has('pacify')||enemyIds.some(id=>(a.enemies[id].health===0)!==has(id))||
       (a.pacified&&has('archivist'))||Boolean(a.treasure)!==has('treasure')||(a.treasure&&by('treasure')[0].data.life!==a.treasure)||
       ['reveal','private','institution'].filter(has).length!==Number(Boolean(a.outcome))||(a.outcome&&(!has(a.outcome)||by(a.outcome)[0].data.life!==a.treasure))||
       !precedes('inscription','discover')||!precedes('seal','inscription')||!precedes('document','seal')||

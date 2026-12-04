@@ -14,6 +14,7 @@ export const library={x:7,y:2};
 export const rune={x:8,y:4};
 export const secret={x:9,y:6};
 export const discovery={x:14,y:7};
+export const trapTile={x:8,y:5};
 export const archiveTerrain=[
  '#################',
  '#....#....#.....#',
@@ -36,19 +37,19 @@ export const enemies={
  archivist:{name:'Hollow Archivist',origin:'Keeper Ilyra bound her last memory to the vault to prevent the throne from being used again.',hp:18,reach:2,detect:3,windup:4,recovery:5,damage:4,mobile:false},
 } as const;
 const enemyState=point.extend({health:count.max(18),windup:count.max(4),cooldown:count.max(6)});
-export const archiveActions=['discover','inscription','seal','document','rune','secret','sentinel','wisp','archivist','pacify','treasure','reveal','private','institution'] as const;
+export const archiveActions=['discover','inscription','seal','document','rune','secret','hazard','sentinel','wisp','archivist','pacify','treasure','reveal','private','institution'] as const;
 export const archiveActionSchema=z.enum(archiveActions);
 export type ArchiveAction=z.infer<typeof archiveActionSchema>;
 export const archiveSchema=z.object({
  visitor:count.positive().optional(),position:point,
  inscription:z.boolean(),sealed:z.boolean(),document:z.boolean(),rune:z.boolean(),secret:z.boolean(),
  enemies:z.object({sentinel:enemyState,wisp:enemyState,archivist:enemyState}),
- pacified:z.boolean(),treasure:count.positive().optional(),outcome:z.enum(['reveal','private','institution']).optional(),
+ pacified:z.boolean(),trapSprung:z.boolean().optional(),treasure:count.positive().optional(),outcome:z.enum(['reveal','private','institution']).optional(),
  cast:z.object({target:z.enum(enemyIds),steps:count.min(1).max(2)}).optional(),
 });
 export type Archive=z.infer<typeof archiveSchema>;
 export const initialArchive=():Archive=>({
- position:{...archiveEntrance},inscription:false,sealed:false,document:false,rune:false,secret:false,pacified:false,
+ position:{...archiveEntrance},inscription:false,sealed:false,document:false,rune:false,secret:false,pacified:false,trapSprung:false,
  enemies:{sentinel:{x:7,y:6,health:9,windup:0,cooldown:0},wisp:{x:9,y:8,health:6,windup:0,cooldown:0},archivist:{x:13,y:3,health:18,windup:0,cooldown:0}},
 });
 export const same=(a:{x:number;y:number},b:{x:number;y:number})=>distance(a,b)===0;

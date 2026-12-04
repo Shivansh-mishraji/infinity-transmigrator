@@ -1,3 +1,4 @@
+import {audioScene,feedback} from './audio.ts';
 import {initialMarket,prices,wallet,stockLimit} from '../../packages/resources/market.ts';
 import {archiveGate,archiveEntrance,sealDoor,inscription,library,rune,secret,discovery,archiveRoom,archiveStory,enemies,enemyIds,livingEnemy,target,near,same,ember} from '../../packages/combat/archive.ts';
 import type {ArchiveCommand} from '../../packages/simulation/index.ts';
@@ -145,6 +146,10 @@ function render() {
   const archive=instance.archive;
   const inArchive=!body.death&&archive?.visitor===body.number;
   const position = inArchive?archive!.position:inWoods ? woods!.position : instance.position ?? spawn;
+  audioScene(inArchive?'archive':inWoods?'woodland':'village');
+  element<HTMLProgressElement>('health-bar').value=fighter?.health??20;
+  element<HTMLProgressElement>('mana-bar').value=fighter?.magic?.mana??8;
+  element<HTMLProgressElement>('stamina-bar').value=fighter?.stamina??10;
   const realm = worlds.findIndex(world => world.id === state.world);
   const adjacent = !inWoods && distance(position, meeting) <= 1;
   element('realm').textContent = worlds[realm].title;
@@ -356,7 +361,7 @@ function render() {
     }
     return line;
   }));
-  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined);
+  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined,fighter);
 }
 
 async function perform(operation: () => Promise<void>) {
@@ -403,8 +408,22 @@ function run(action: Command) {
   if (!accessible(state.world) || ((action.type === 'travel' || action.type === 'reincarnate') &&
       action.world && !accessible(action.world))) return;
   void perform(async () => {
+    const previous=state;
     const next = command(state, action);
-    if (next !== state) await persist(next);
+    if (next !== state){
+      const before=previous.branches[previous.active].worlds[previous.world].woodland?.fighters[previous.soul.life];
+      const after=next.branches[next.active].worlds[next.world].woodland?.fighters[next.soul.life];
+      await persist(next);
+      if(before&&after&&after.health<before.health)feedback('hurt');
+      if(action.type==='move')feedback('step');
+      else if(action.type==='resource'||action.type==='tool'||action.type==='farm'||action.type==='trade')feedback('work');
+      else if(action.type==='archive'||action.type==='woodland'){
+        if(action.action==='attack')feedback('attack');
+        else if(action.action==='guard')feedback('guard');
+        else if(action.action==='ward'||action.action==='ember')feedback('spell');
+        else if(action.action!=='tick')feedback('notice');
+      }else feedback('notice');
+    }
   });
 }
 

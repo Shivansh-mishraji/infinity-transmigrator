@@ -22,6 +22,7 @@
     </header>
     <p id="unreleased" hidden>This journey is in an unreleased realm. You can export it or load another save slot.</p>
     <div id="realm-play">
+    <div id="hud-bars"><label>Health <progress id="health-bar" max="20" value="20"></progress></label><label>Mana <progress id="mana-bar" max="8" value="8"></progress></label><label>Stamina <progress id="stamina-bar" max="10" value="10"></progress></label></div>
     <canvas id="map" width="544" height="320" aria-label="Settlement map. Use arrow keys or the direction buttons to walk."></canvas>
     <p id="location" aria-live="polite"></p>
     <div id="directions" class="controls" aria-label="Movement">
@@ -77,6 +78,7 @@
     </section>
     <p id="dialogue" aria-live="polite" hidden></p>
     </div>
+    <details class="quest"><summary>Settings</summary><label><input id="audio-enabled" type="checkbox"> Enable local audio</label><p><label>Music <input id="music-volume" type="range" min="0" max="100" value="35"></label> <label>Effects <input id="effects-volume" type="range" min="0" max="100" value="55"></label></p><label><input id="reduce-motion" type="checkbox"> Reduce movement animation</label></details>
     <details class="quest"><summary>Create a new character</summary><p>Choose a name and a world seed. The seed determines your initial body traits and simulation history. Select a save slot below before creating.</p><label>Name <input id="character-name" maxlength="40" value="Wanderer"></label> <label>World seed <input id="character-seed" type="number" step="1" value="1"></label> <button id="new-game">Create character</button></details>
     <section class="controls" aria-label="Saves">
       <label>Save slot <select id="slot"></select></label>

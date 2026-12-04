@@ -71,3 +71,11 @@ test('Hollow Archivist has a faster close-range second phase and can be defeated
  }
  assert.equal(d.enemies.archivist.health,0);assert.ok(p.health>0);
 });
+
+test('unstable rune is a one-time environmental hazard and is disabled by the witness mechanism',async()=>{
+ let s=enter();s=move(s,'north',2);s=act(s,'read');s=move(move(s,'south',2),'east',3);s=act(s,'unseal');
+ const health=w(s).woodland.fighters[1].health;
+ s=move(s,'east',4);assert.equal(a(s).trapSprung,true);assert.equal(w(s).woodland.fighters[1].health,health-3);
+ s=move(move(s,'west'),'east');assert.equal(w(s).woodland.fighters[1].health,health-3);
+ assert.deepEqual(await importSave(await exportSave(s)),s);
+});

@@ -12,3 +12,24 @@ button:disabled { opacity: .6; }
 #error { color: #ffb5a7; }
 
 .quest,#archive-panel {border:1px solid #53685e;border-radius:.6rem;padding:.7rem 1rem;margin:.8rem 0;background:#182524;} .quest h2,#archive-panel h2{font:1.2rem Georgia,serif;color:#e0c58c;margin:.2rem 0;} #archive-hud{color:#aee4d0;} [hidden]{display:none!important;} #directions{justify-content:center;} button:not(:disabled):hover{background:#344c40;}
+
+:root{--gold:#e5c88f;--panel:#172824;--edge:#557365;}
+body{background:radial-gradient(ellipse at 50% 0%,#263c32 0%,#121c1b 36rem,#101718 70rem);}
+main{width:min(100% - 1.4rem,56rem);margin:1.2rem auto 3rem;}
+header{border-bottom:1px solid #536b5d;padding-bottom:.7rem;margin-bottom:.9rem;}
+.title{color:var(--gold);letter-spacing:.22em;font-weight:700;}
+h1{font-size:clamp(1.6rem,4.5vw,2.7rem);color:#f0e0b9;}
+canvas{border:2px solid #8c9a79;border-radius:.5rem;box-shadow:0 8px 25px #0007;}
+#location{font-size:.9rem;color:#d8d3b9;}
+#directions button{min-width:3.2rem;font-weight:700;font-size:1.2rem;}
+.quest,#archive-panel,details#settlement-inventory{background:linear-gradient(135deg,#21352c,#172824);border-color:var(--edge);}
+details{padding:.55rem .6rem;margin:.45rem 0;border:1px solid #354d43;border-radius:.4rem;}
+summary{cursor:pointer;color:#d9dfc9;font-weight:600;}
+button{box-shadow:0 2px 0 #101a18;border-color:#718574;background:linear-gradient(#344e40,#23392f);}
+button:disabled{box-shadow:none;}button:not(:disabled):active{transform:translateY(1px);}
+#hud-bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:.8rem 0;font-size:.78rem;color:#d8e1cf;}
+#hud-bars label{display:grid;gap:.25rem;}progress{width:100%;height:.6rem;accent-color:#a4c593;}#health-bar{accent-color:#de8b77;}#mana-bar{accent-color:#84c4df;}
+input:not([type=file]):not([type=checkbox]):not([type=range]){max-width:12rem;background:#172824;color:#e6e9dd;border:1px solid #6a8471;padding:.4rem;border-radius:.3rem;}
+.legend{color:#afc0ac;font-size:.85rem;}
+#archive-panel h2,.quest h2{color:var(--gold);}
+@media(max-width:480px){main{width:calc(100% - 1rem);margin:.7rem auto;}button,select{font-size:.86rem;padding:.45rem .55rem;}#hud-bars{gap:.4rem;}.controls{gap:.3rem;}.quest,#archive-panel{padding:.55rem .7rem;}}

@@ -326,3 +326,17 @@ test('create a named character, work for crowns, trade and resume the same walle
  await expect(page.locator('#body')).toContainText('Lyra');
  await expect(page.locator('#market-status')).toContainText('Your wallet: 2 crowns');
 });
+
+test('mobile HUD and optional audio and motion controls remain usable',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await expect(page.locator('#notice')).toContainText('New journey');
+ await expect(page.locator('#health-bar')).toHaveAttribute('max','20');
+ await page.getByText('Settings',{exact:true}).click();
+ await page.getByLabel('Reduce movement animation').check();
+ await page.getByLabel('Enable local audio').check();
+ await expect(page.getByLabel('Enable local audio')).toBeChecked();
+ await page.getByRole('button',{name:'Walk south'}).click();
+ await expect(page.locator('#location')).toContainText('Position 9, 7');
+ await page.getByLabel('Enable local audio').uncheck();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
