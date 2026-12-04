@@ -1,1 +1,25 @@
-{"name":"infinity-production","version":"0.1.0","type":"module","scripts":{"test":"node --experimental-strip-types --test tests/*.test.mjs","start":"vite --host 0.0.0.0 --port 3000 --strictPort","typecheck":"tsc","build":"vite build","preview":"vite preview --host 0.0.0.0 --port 3000 --strictPort","test:browser":"playwright test"},"dependencies":{"zod":"^4.6.7"},"devDependencies":{"@playwright/test":"^1.65.2","fake-indexeddb":"^6.2.8","typescript":"^7.0.2","vite":"^8.4.1"},"engines":{"node":">=22.13.0"}}
+{
+  "name": "infinity-production",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "start": "vite --host 0.0.0.0 --port 3000 --strictPort",
+    "typecheck": "tsc",
+    "build": "vite build && node tools/build-offline.mjs",
+    "preview": "vite preview --host 0.0.0.0 --port 3000 --strictPort",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "fake-indexeddb": "^6.2.8",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

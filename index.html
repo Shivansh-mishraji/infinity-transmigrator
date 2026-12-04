@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#17251f">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/infinity.svg" type="image/svg+xml">
   <title>INFINITY · The Transmigrator</title>
 </head>
 <body>
@@ -11,6 +14,10 @@
       <p class="title">INFINITY · The Transmigrator</p>
       <h1 id="realm"></h1>
       <p id="status"></p>
+      <p id="offline-readiness" aria-live="polite">Checking offline installation…</p>
+      <button id="offline-retry" type="button" hidden>Retry offline installation</button>
+      <button id="offline-storage" type="button" hidden>Protect local storage</button>
+      <p id="offline-storage-note">Export your journey regularly; browser data can be removed by the device or user.</p>
       <p id="body" aria-live="polite"></p>
     </header>
     <p id="unreleased" hidden>This journey is in an unreleased realm. You can export it or load another save slot.</p>
@@ -99,5 +106,6 @@
     </div>
   </main>
   <script type="module" src="/apps/game/main.ts"></script>
+  <script type="module" src="/apps/game/offline.ts"></script>
 </body>
 </html>

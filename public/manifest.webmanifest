@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "INFINITY: The Transmigrator",
+  "short_name": "INFINITY",
+  "description": "An offline fantasy life simulation RPG",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#17251f",
+  "theme_color": "#17251f",
+  "icons": [
+    {
+      "src": "/icons/infinity.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/infinity-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/infinity-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

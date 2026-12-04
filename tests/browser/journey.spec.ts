@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './offline-fixture.ts';
 
 test('walk, alter local history, and resume the correct timeline after reload', async ({ page }) => {
   await page.goto('/');
@@ -206,6 +206,8 @@ test('craft and equip a unique drawknife, then extract two lengths with one acti
 test('explore Alderwake, defeat its husk, recover evidence and return after reload', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('status')).toContainText('New journey');
+  await page.getByRole('button', {name:'Train 30 days'}).click();
+  await expect(page.locator('#status')).toContainText('Day 30');
   const walk = async (dir: string, x: number, y: number) => {
     await page.getByRole('button', { name: 'Walk ' + dir }).click();
     await expect(page.locator('#location')).toContainText(`Position ${x}, ${y}.`);
@@ -218,7 +220,7 @@ test('explore Alderwake, defeat its husk, recover evidence and return after relo
   for (let x = 4; x <= 6; x++) await walk('east', x, 6);
   await expect(page.locator('#encounter-status')).toContainText('Preparing strike');
   const attack = page.getByRole('button', { name: 'Attack', exact: true });
-  for (const health of [11, 8, 5, 2, 0]) {
+  for (const health of [10, 6, 2, 0]) {
     await attack.click();
     await expect(page.locator('#encounter-status')).toContainText(`Bramble husk ${health}/14`);
   }
