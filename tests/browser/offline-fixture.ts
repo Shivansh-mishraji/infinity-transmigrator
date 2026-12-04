@@ -1,7 +1,9 @@
 import { test as base, expect } from '@playwright/test';
 export { expect };
-export const test = base.extend<{installed: void}>({
-  installed: [async({context,baseURL},use,info)=>{
+export const test = base.extend<{installed: void;compact: boolean}>({
+  compact:[false,{option:true}],
+  installed: [async({context,baseURL,compact},use,info)=>{
+    if(!compact)await context.addInitScript(()=>localStorage.setItem('infinity-layout','classic'));
     if(info.project.name==='offline-journeys'){
       const boot=await context.newPage();
       await boot.goto(baseURL!);

@@ -2,8 +2,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/browser',
   projects:[
-    {name:'online',testMatch:/journey\.spec\.ts|offline\.spec\.ts/},
-    {name:'offline-journeys',testMatch:/journey\.spec\.ts/},
+    {name:'online',testMatch:/journey\.spec\.ts|offline\.spec\.ts|shell\.spec\.ts/},
+    {name:'offline-journeys',testMatch:/journey\.spec\.ts|shell\.spec\.ts/},
   ],
   use: {
     baseURL: 'http://127.0.0.1:4173',

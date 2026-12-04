@@ -5,10 +5,13 @@ import { join } from 'node:path';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+test.beforeEach(async({context})=>{await context.addInitScript(()=>localStorage.setItem('infinity-layout','classic'));});
+
 test('installed production game survives a cold offline restart and save transfer', async ({ baseURL }, info) => {
   const profile = await mkdtemp(join(tmpdir(),'infinity-offline-'));
   let context = await chromium.launchPersistentContext(profile,{executablePath:process.env.INFINITY_CHROMIUM});
   try {
+    await context.addInitScript(()=>localStorage.setItem('infinity-layout','classic'));
     const page = context.pages()[0]!;
     await page.goto(baseURL!);
     await expect(page.locator('#offline-readiness')).toContainText('Offline ready',{timeout:20000});

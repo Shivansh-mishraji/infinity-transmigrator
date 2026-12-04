@@ -1,3 +1,4 @@
+import {initShell,refreshShell,refreshShortcuts,drawerOpen} from './shell.ts';
 import {guidanceAction,guidanceMark,renderGuidance} from './tutorial.ts';
 import {residence} from '../../packages/simulation/residence.ts';
 import {profileSchema,talents,skinTones,hairstyles,hairColors,outfits,backgrounds,type Profile} from '../../packages/souls/profile.ts';
@@ -405,6 +406,7 @@ function render() {
     return line;
   }));
   drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined,fighter,body.profile);
+  refreshShell({woods:inWoods,archive:inArchive,adult,bow});
 }
 
 async function perform(operation: () => Promise<void>) {
@@ -527,11 +529,11 @@ for (const operation of toolActions) {
   });
 }
 element('residence-claim').onclick=()=>run({type:'residence'});
-element('tutorial-skip').onclick=()=>{localStorage.setItem('infinity-tutorial-off','1');element('tutorial-panel').hidden=true;};
-element('tutorial-enable').onclick=()=>{localStorage.removeItem('infinity-tutorial-off');element('tutorial-panel').hidden=false;};
+element('tutorial-skip').onclick=()=>{localStorage.setItem('infinity-tutorial-off','1');element('tutorial-panel').hidden=true;refreshShortcuts();};
+element('tutorial-enable').onclick=()=>{localStorage.removeItem('infinity-tutorial-off');element('tutorial-panel').hidden=false;refreshShortcuts();};
 element('make-arrows').onclick=()=>run({type:'arrows'});
 element('shoot').onclick=()=>run({type:'shoot',aim:element<HTMLSelectElement>('aim').value as Aim});
-inventoryItem.onchange = ()=>{renderInventory();guidanceMark('inventory');};
+inventoryItem.onchange = ()=>{renderInventory();guidanceMark('inventory');refreshShortcuts();};
 element('will-hero').onclick=()=>run({type:'will',npc:'arcane:hero'});
 element('will-rival').onclick=()=>run({type:'will',npc:'arcane:rival'});
 element('will-clear').onclick=()=>run({type:'will'});
@@ -548,7 +550,7 @@ for (const action of ['enter', 'leave', 'attack', 'guard', 'loot', 'rest', 'fora
 }
 for(const action of ['enter','leave','read','unseal','study','attune','find','attack','guard','ward','ember','mending','heal','pacify','claim','reveal','private','institution'] as const){element('archive-'+action).onclick=()=>run({type:'archive',action:action as ArchiveCommand});}
 window.setInterval(() => {
-  if (document.hidden || state.world !== 'arcane' || currentLife(state).death) return;
+  if (document.hidden || drawerOpen() || state.world !== 'arcane' || currentLife(state).death) return;
   if(state.branches[state.active].worlds.arcane.archive?.visitor===state.soul.life){run({type:'archive',action:'tick'});return;}
   if (state.branches[state.active].worlds.arcane.woodland?.visitor === state.soul.life) {
     run({ type: 'woodland', action: 'tick' });
@@ -578,6 +580,7 @@ element('directions').onclick = ({ target }) => {
   run({ type: 'move', direction });
 };
 document.addEventListener('keydown', event => {
+  if(drawerOpen())return;
   if (event.target instanceof HTMLElement && event.target.closest('button,select,input,summary')) return;
   if(event.code==='Space'&&!element<HTMLButtonElement>('shoot').disabled&&!element('archery').hidden){event.preventDefault();run({type:'shoot',aim:element<HTMLSelectElement>('aim').value as Aim});return;}
   if (!Object.hasOwn(directions, event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -585,6 +588,7 @@ document.addEventListener('keydown', event => {
   run({ type: 'move', direction: directions[event.key as keyof typeof directions] });
 });
 
+initShell();
 render();
 void perform(async () => {
   await load(slots[0]);
