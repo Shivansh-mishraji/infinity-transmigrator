@@ -14,3 +14,9 @@ Hosted run 47266484760 passed all 29 browser cases at 05806b1d, including the en
 Run 47267426376 verified 33 browser cases, including online/offline character creation and trading and mobile controls, on the bundled pixel/audio presentation build. No external inference or runtime asset dependency added. The v16 candidate extends the offline project with combat guardian defeat, learned healing and beneficiary transfer; results pending.
 
 Run 47269491705 verified the ranged-combat increment including online/offline mobile archery and persistent guidance. All required scripts and original rendered assets remain bundled. New profile, residence and profiling browser cases run under the same online/offline fixture. No independent physical Android testing claimed.
+
+
+## First Adventure mobile polish — verified PC checkpoint
+
+Commit `7529d06db4cd5dd9c5b7d7d2ddf0f7b220a5ede5`, hosted run 47274294116: 75 Node cases on Node 22/24 and 55 Chromium cases passed; production build and package verified. All 102 source files match recovered Git bundle; all seven asset manifest hashes independently match. Branch `checkpoints/first-adventure-polish` preserves the exact source. Original 47 browser cases use the retained expanded interface; eight new cases exercise the default mobile layout in online and offline projects: touch navigation/menu, complete adventure and three timeline-specific outcomes with 90-day aftermath, archery and visible projectile. Save schema v18 unchanged. Local Git DNS, offline npm dependency cache and local GUI access remain blocked. No manual graphical or physical device claim. No RC1 approval yet.
+The compact UI changes are entirely local. Android debug wrapper uses local HTTPS asset interception and no INTERNET permission; its separate artifact and native device behavior require verification.

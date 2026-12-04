@@ -36,7 +36,7 @@ jobs:
           git bundle verify checkpoint/INFINITY-history.bundle
           unzip -tq checkpoint/INFINITY-source.zip
           unzip -tq checkpoint/INFINITY-offline-build.zip
-          cp OFFLINE_VERIFICATION.md TEST_REPORT.md PLAYING_ARCANE.md ASSET_LICENSES.md PERFORMANCE.md RELEASE_NOTES.md ANDROID_PREPARATION.md checkpoint/
+          cp OFFLINE_VERIFICATION.md TEST_REPORT.md PLAYING_ARCANE.md ASSET_LICENSES.md PERFORMANCE.md RELEASE_NOTES.md ANDROID_PREPARATION.md OWNER_ACCEPTANCE.md checkpoint/
           find test-results -path '*offline-journeys*' -name performance.json -exec cp {} checkpoint/PERFORMANCE.json \;
           node --experimental-strip-types tools/profile.mjs > checkpoint/SIMULATION_PERFORMANCE.json
           find test-results -name offline-gameplay.png -exec cp {} checkpoint/ \;

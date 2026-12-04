@@ -1422,3 +1422,9 @@ Partial delivery and the next implementation task are tracked in staging order i
 - Release: keep all final gates open until verification and manual player quality checks; no RC tag or main merge.
 
 - Verified a47533d7 character profile/room/delayed outcomes and production profiling (72 Node/45 Chromium). Expanded skills and 14 action-tracking lessons candidate: validate physical action effects, legacy replay, tutorial persistence, offline browser suite. Preserve pending manual visual/audio and physical-device gates. RC1 not approved. Android toolchain evaluation recorded in ANDROID_PREPARATION.md.
+
+
+## First Adventure mobile polish — verified PC checkpoint
+
+Commit `7529d06db4cd5dd9c5b7d7d2ddf0f7b220a5ede5`, hosted run 47274294116: 75 Node cases on Node 22/24 and 55 Chromium cases passed; production build and package verified. All 102 source files match recovered Git bundle; all seven asset manifest hashes independently match. Branch `checkpoints/first-adventure-polish` preserves the exact source. Original 47 browser cases use the retained expanded interface; eight new cases exercise the default mobile layout in online and offline projects: touch navigation/menu, complete adventure and three timeline-specific outcomes with 90-day aftermath, archery and visible projectile. Save schema v18 unchanged. Local Git DNS, offline npm dependency cache and local GUI access remain blocked. No manual graphical or physical device claim. No RC1 approval yet.
+Next: owner manual acceptance, accessibility/audio review, physical phone test, any resulting fixes. Generalized property, mentorship and other kingdom expansion remain deferred; no other realm work. Native Android wrapper candidate must pass separate build and runtime device checks.

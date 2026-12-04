@@ -93,3 +93,8 @@ Commit `05806b1d5dac04057dab3dcbe0be31dca7f3b1fd`, hosted run 47266484760: 61 No
 ## Verified ranged-combat checkpoint
 
 `b6f34e26151416ca2a3de4773d53ab0d872d6883`, hosted run 47269491705: 70 Node tests, 39 Chromium cases, production build and artifact packaging passed. Tests cover projectile walls/range/collisions, causal arrows and bow wear, fork isolation, save migration, mobile aiming and guidance preference. Follow-up tests cover profile creation, specialty, delayed ending, residence and production UI profiling; results pending. No local execution claim.
+
+
+## First Adventure mobile polish — verified PC checkpoint
+
+Commit `7529d06db4cd5dd9c5b7d7d2ddf0f7b220a5ede5`, hosted run 47274294116: 75 Node cases on Node 22/24 and 55 Chromium cases passed; production build and package verified. All 102 source files match recovered Git bundle; all seven asset manifest hashes independently match. Branch `checkpoints/first-adventure-polish` preserves the exact source. Original 47 browser cases use the retained expanded interface; eight new cases exercise the default mobile layout in online and offline projects: touch navigation/menu, complete adventure and three timeline-specific outcomes with 90-day aftermath, archery and visible projectile. Save schema v18 unchanged. Local Git DNS, offline npm dependency cache and local GUI access remain blocked. No manual graphical or physical device claim. No RC1 approval yet.

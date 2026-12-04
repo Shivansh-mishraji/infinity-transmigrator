@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -53,6 +54,7 @@ public final class MainActivity extends Activity {
   }
   FrameLayout frame=new FrameLayout(this);
   web=new WebView(this);
+  web.setWebChromeClient(new WebChromeClient());
   WebSettings settings=web.getSettings();
   settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
   settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
