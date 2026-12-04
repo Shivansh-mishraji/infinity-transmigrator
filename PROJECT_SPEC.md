@@ -120,7 +120,7 @@ The game must support:
 - War of Gods.
 - Post-apocalypse and post-war gameplay.
 
-The game must not require mandatory paid APIs, subscriptions or purchases to access its core gameplay.
+The game must not require mandatory paid APIs, subscriptions or purchases to access its core gameplay. The owner-approved [OFFLINE_FIRST_ARCHITECTURE.md](OFFLINE_FIRST_ARCHITECTURE.md) is a binding extension of this specification for all seven realms and release gates: complete installed gameplay must run locally without mandatory networking, authentication, remote assets or recurring cloud infrastructure.
 
 Use open-source technologies and legally distributable assets wherever practical.
 
