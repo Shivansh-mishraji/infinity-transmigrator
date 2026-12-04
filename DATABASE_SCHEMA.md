@@ -69,3 +69,7 @@ Version 12 adds Vesper Ward soul lesson and body-specific mana and timers. Versi
 ## Version 14
 
 Optional branch-local archive state contains current visitor and position, seal/inscription/catalogue/rune/secret flags, three enemy health/positions/timers, pacification, a single body-owned Witness Ledger and one settlement resolution. Archive event receipts and parent links reconcile permanent discoveries, enemy defeat, treasure and decisions. Soul Ember knowledge references the first catalogue event across timelines. Casting uses existing body mana/recovery, with a persisted target and two fixed steps. Legacy v13 saves gain no fictional discoveries on migration. Archive deaths use the existing combat death and unclaimed equipment estate flow.
+
+## Version 15
+
+Optional Arcane cooperative market stores treasury (48 initial crowns), merchant purse (36), stock of timber/stone/brace, and body-keyed wallets. Market events reconcile each atomic purchase/sale against the raw inventory ledger, and each wage references a unique prior farm shift. No retroactive wages for legacy shifts. Coins are integer units and total 84 per timeline from its initial cooperative allocation. Soul may hold an optional player-selected name; seed remains the existing deterministic source of traits. The Archive floor trap has an optional sprung flag validated against its one-time causal receipt. v14 and earlier migrate without granting free property or wages.

@@ -6,3 +6,7 @@ The production build generates a deterministic SHA-256 manifest covering the sta
 Hosted run 47262947621 passed all 27 Chromium cases for commit b9f1c6422f829205d368314021ace239eb13825d. The 12 existing journeys ran online and offline; dedicated tests covered cold restart, save transfer, and failed updates. Downloaded archive checksums and the seven production asset hashes matched. No native packaging, full character customization, or complete realm release claimed. The equipment increment must pass the same suite before its own release claim.
 
 Archive candidate extends the existing online/offline browser journey to include seal access, catalogue, rune, guardian oath, Ledger, return and village decision. The new content is bundled in the existing production asset manifest. Await actual hosted results.
+
+## Archive checkpoint evidence
+
+Hosted run 47266484760 passed all 29 browser cases at 05806b1d, including the entire new Archive journey in the offline project. The real offline Archive screenshot and build/source/history artifacts passed SHA-256 checks. New economy and character creation browser tests are included in both projects; awaiting new hosted verification. Browser storage can still be evicted; native packaging remains open.

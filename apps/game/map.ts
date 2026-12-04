@@ -27,7 +27,7 @@ const spriteColors:Record<string,Record<string,string>>={
 };
 const animation=new WeakMap<HTMLCanvasElement,{x:number;y:number;region:string;health:number;frame?:number}>();
 export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,position:Point,hostPresent:boolean,adult:boolean,woods?:Woodland,archive?:Archive,fighter?:Fighter){
- const ctx=canvas.getContext('2d');if(!ctx)return;
+ const context=canvas.getContext('2d');if(!context)return;const ctx=context;
  const region=archive?'archive':woods?'woodland':world;
  const old=animation.get(canvas);if(old?.frame!==undefined)cancelAnimationFrame(old.frame);
  const health=fighter?.health??20,hit=Boolean(old&&old.region===region&&health<old.health);
@@ -87,7 +87,7 @@ export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,posit
    for(const id of enemyIds){
     const e=archive.enemies[id];
     if(!livingEnemy(archive,id)){marker(e,'#61796b','rune',true);continue;}
-    sprite(e,id,spriteColors[id]);
+    const kind=id==='sentinel'?'indexer':id;sprite(e,kind,spriteColors[kind]);
     if(e.windup){ctx.strokeStyle='#f4a766';ctx.lineWidth=2;ctx.strokeRect(e.x*tile+2,e.y*tile+2,28,28);}
     rect(e.x*tile+5,e.y*tile+30,22,2,'#18242b');rect(e.x*tile+5,e.y*tile+30,22*e.health/(id==='archivist'?18:id==='sentinel'?9:6),2,'#d58d69');
    }

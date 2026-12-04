@@ -81,3 +81,7 @@ Commit `b9f1c6422f829205d368314021ace239eb13825d`, hosted run 47262947621: Node 
 ## Archive candidate
 
 The prior equipment checkpoint 46e36460 passed hosted Node 22/24, 58 Node tests and 29 Chromium cases (run 47264173094). New Archive command, combat, migration and complete browser journey checks have been added; result pending hosted CI. No independent browser execution claimed for this increment.
+
+## Verified Archive checkpoint
+
+Commit `05806b1d5dac04057dab3dcbe0be31dca7f3b1fd`, hosted run 47266484760: 61 Node tests, 29 Chromium cases, Node 22/24 typecheck and production build passed. The first attempt exposed an equal-distance target in the Ember test; the corrected test explicitly targets the wisp and verifies a line-of-sight miss. Archive full browser journey and offline variant passed. Artifact checksums, all 81 source files and seven asset hashes independently matched. Added market, character creation, hazard and mobile audio/motion control tests; new candidate results pending.

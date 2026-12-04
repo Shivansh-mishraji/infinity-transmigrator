@@ -1399,3 +1399,13 @@ Partial delivery and the next implementation task are tracked in staging order i
 - Inventory, equipment and gathering: one finite-material recipe, unique body-owned tool, mass, storage, equipment, wear and repair verified. Generic jobs, external ownership and estates remain open.
 - Exploration and combat: connected Alderwake map, persistent resources, fixed-step melee, guard, retreat, health recovery and reincarnation from lethal damage verified.
 - Story: one recoverable archive seal and causal report affects Kael's accord trust. More authored arcs and quest outcomes remain open.
+
+## First Adventure checkpoint traceability
+
+- [Story, alternate outcomes and causality](PROJECT_SPEC.md#L469): Archive journey verified at 05806b1d; larger original storyline open.
+- [Combat](PROJECT_SPEC.md#L783) and [progression](PROJECT_SPEC.md#L754): three enemy profiles, boss behavior, Ember Bolt and conventional gear tested; broader disciplines and ranged combat open.
+- [Economy](PROJECT_SPEC.md#L867): finite cooperative wallet, wages and trading candidate; verify atomic ledger and offline browser journey before marking delivered.
+- [Exploration](PROJECT_SPEC.md#L900): Archive and return path verified; wider regional content and environmental polish open.
+- [Persistence](PROJECT_SPEC.md#L1050): v14 migration verified; v15 candidate requires checks.
+- [UI](PROJECT_SPEC.md#L1103) and [assets/audio](PROJECT_SPEC.md#L1145): original pixel-style visual/audio candidate; finished assets, tutorials and release usability require further playtesting.
+- [Testing](PROJECT_SPEC.md#L1235) and [definition of done](PROJECT_SPEC.md#L1394): all gates remain open until actual complete acceptance; hosted Archive evidence 47266484760.
