@@ -77,3 +77,7 @@ Strict TypeScript, production build, 54 Node tests and 12 Chromium tests passed.
 ## Offline-first checkpoint verification
 
 Commit `b9f1c6422f829205d368314021ace239eb13825d`, hosted run 47262947621: Node 22/24 typecheck, 54 Node tests, production builds, and all 27 Chromium cases passed. Source archive, offline build ZIP, full Git history bundle, screenshot and checksums were created and verified. Twelve prior journeys ran with networking disabled. Dedicated tests verified cold persistent-profile restart, save transfer, disconnected update and interrupted new-version installation. Conventional equipment candidate tests are added and awaiting CI.
+
+## Archive candidate
+
+The prior equipment checkpoint 46e36460 passed hosted Node 22/24, 58 Node tests and 29 Chromium cases (run 47264173094). New Archive command, combat, migration and complete browser journey checks have been added; result pending hosted CI. No independent browser execution claimed for this increment.

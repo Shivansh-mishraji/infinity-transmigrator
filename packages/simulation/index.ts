@@ -58,8 +58,8 @@ export function command(input: GameState, c: Command): GameState {
  if ((c.type === 'archive' || c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
    fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
  }
- const inWoods = w.woodland?.visitor === body.number;
- const inArchive=w.archive?.visitor===body.number;
+ const inWoods = !body.death&&w.woodland?.visitor === body.number;
+ const inArchive=!body.death&&w.archive?.visitor===body.number;
  if(inArchive&&!['archive','move','fork','switch'].includes(c.type))fail('Return to the woodland first');
  if (inWoods && !['archive','woodland', 'move', 'fork', 'switch'].includes(c.type)) fail('Return to Vesper Hollow first');
  switch(c.type){

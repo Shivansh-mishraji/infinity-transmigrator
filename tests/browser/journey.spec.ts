@@ -206,7 +206,8 @@ test('craft and equip a unique drawknife, then extract two lengths with one acti
   await expect(page.locator('#tool-status')).toContainText('Condition 3 / 3');
 });
 
-test('explore Alderwake, defeat its husk, recover evidence and return after reload', async ({ page }) => {
+test('explore Alderwake, defeat its husk, recover evidence and return after reload', async ({ page }, info) => {
+  test.setTimeout(90000);
   await page.goto('/');
   await expect(page.getByRole('status')).toContainText('New journey');
   await page.getByRole('button', {name:'Train 30 days'}).click();
@@ -247,6 +248,46 @@ test('explore Alderwake, defeat its husk, recover evidence and return after relo
   await expect(page.locator('#encounter-status')).toContainText('Mana 4/8');
   await page.reload();
   await expect(page.locator('#encounter-status')).toContainText('Mana 4/8');
+  for(let x=4;x<=15;x++)await walk('east',x,6);
+  await page.getByRole('button',{name:'Enter Forgotten Archive'}).click();
+  await expect(page.locator('#realm')).toContainText('Forgotten Archive');
+  await walk('north',2,5);await walk('north',2,4);
+  await page.getByRole('button',{name:'Read entrance inscription'}).click();
+  await expect(page.locator('#archive-lore')).toContainText('single history');
+  await walk('south',2,5);await walk('south',2,6);
+  for(let x=3;x<=5;x++)await walk('east',x,6);
+  await page.getByRole('button',{name:'Use brass seal'}).click();
+  for(let x=6;x<=7;x++)await walk('east',x,6);
+  for(let y=5;y>=3;y--)await walk('north',7,y);
+  await page.getByRole('button',{name:'Study witness catalogue'}).click();
+  await expect(page.locator('#archive-lore')).toContainText('Ember Bolt');
+  await walk('east',8,3);await walk('east',9,3);await walk('south',9,4);
+  await page.getByRole('button',{name:'Activate witness rune'}).click();
+  await expect(page.locator('#quest-journal')).toContainText('Hollow Archivist');
+  await page.reload();await expect(page.locator('#location')).toContainText('Position 9, 4');
+  await walk('north',9,3);
+  for(let x=10;x<=14;x++)await walk('east',x,3);
+  await page.getByRole('button',{name:'Recite witness oath'}).click();
+  await expect(page.locator('#archive-hud')).toContainText('Hollow Archivist Pacified');
+  await walk('east',15,3);
+  for(let y=4;y<=7;y++)await walk('south',15,y);
+  await page.getByRole('button',{name:'Recover Witness Ledger'}).click();
+  await expect(page.locator('#quest-journal')).toContainText('Return to the village pool');
+  await page.screenshot({path:info.outputPath('archive-gameplay.png'),fullPage:true});
+  for(let y=6;y>=3;y--)await walk('north',15,y);
+  for(let x=14;x>=7;x--)await walk('west',x,3);
+  for(let y=4;y<=6;y++)await walk('south',7,y);
+  for(let x=6;x>=2;x--)await walk('west',x,6);
+  await page.getByRole('button',{name:'Leave the Archive'}).click();
+  await expect(page.locator('#realm')).toContainText('Alderwake Wood');
+  for(let x=14;x>=3;x--)await walk('west',x,6);
+  await page.getByRole('button',{name:'Return to Vesper Hollow'}).click();
+  await walk('north',15,5);
+  for(let x=14;x>=9;x--)await walk('west',x,5);
+  await page.getByRole('button',{name:'Reveal Ledger to Kael'}).click();
+  await expect(page.locator('#quest-journal')).toContainText('Adventure complete');
+  await page.reload();await expect(page.locator('#quest-journal')).toContainText('Kael safeguards');
+  await expect(page.locator('#history')).toContainText('Kael received the Witness Ledger');
 });
 
 test('craft and equip a conventional club and keep it across reload',async({page})=>{

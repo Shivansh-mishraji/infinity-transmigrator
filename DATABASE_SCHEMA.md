@@ -65,3 +65,7 @@ Alderwake stores the optional visitor, tile position, per-life health, stamina, 
 ## Versions 12 and 13
 
 Version 12 adds Vesper Ward soul lesson and body-specific mana and timers. Version 13 extends the equipment receipt format: absent kind still means a legacy drawknife. New gear has creation-event identity, kind, durability, physical owner and custody. Main, off-hand and body slots each allow one equipped item. Wear receipts debit durability after a hit or damage absorption. Death moves that timeline's body-owned equipment into an unclaimed estate with a causal death reference; no automatic reincarnation transfer. Earlier saves migrate without creating items or retroactive receipts. Beneficiary allocation remains open.
+
+## Version 14
+
+Optional branch-local archive state contains current visitor and position, seal/inscription/catalogue/rune/secret flags, three enemy health/positions/timers, pacification, a single body-owned Witness Ledger and one settlement resolution. Archive event receipts and parent links reconcile permanent discoveries, enemy defeat, treasure and decisions. Soul Ember knowledge references the first catalogue event across timelines. Casting uses existing body mana/recovery, with a persisted target and two fixed steps. Legacy v13 saves gain no fictional discoveries on migration. Archive deaths use the existing combat death and unclaimed equipment estate flow.

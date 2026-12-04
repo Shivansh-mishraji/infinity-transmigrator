@@ -33,3 +33,5 @@ Alderwake's simulation is separate from Canvas rendering. A visible browser sess
 ## Offline installation and conventional equipment
 
 Production postbuild generates SHA-256 asset inventory and a versioned service worker. Install verifies all assets before activation; existing controlled clients finish before a replacement activates. IndexedDB is independent of cache management. Portable builds serve at a fixed loopback origin. Shared equipment definitions connect crafting, ownership, slots, attack timing, defense and causal wear/estate receipts.
+
+The Archive simulation package defines authored collision, contextual mechanisms, enemy profiles, target line-of-sight and fixed-step combat. The shared command reducer owns interactions, causal events, equipment wear, body death and village outcomes. Rendering consumes state only. Archive state is scoped to the active timeline, and soul spell knowledge retains the catalogue event reference.

@@ -322,7 +322,7 @@ const currentSchema = bodyState.extend({ version: z.literal(14) }).superRefine((
     for(const document of by('document'))emberLessons.add(document.id);
     const has=(kind:string)=>by(kind).length===1;
     const precedes=(kind:string,parent:string)=>!has(kind)||(has(parent)&&by(kind)[0].parents.includes(by(parent)[0].id));
-    const invalid=history.some(e=>e.world!=='arcane'||!e.data.archiveAction||!state.bodies.some(b=>b.number===e.data.life&&b.world==='arcane')||by(e.data.archiveAction).length!==1);
+    const invalid=Object.entries(timeline.worlds).some(([id,w])=>id!=='arcane'&&w.archive!==undefined)||history.some(e=>e.world!=='arcane'||!e.data.archiveAction||!state.bodies.some(b=>b.number===e.data.life&&b.world==='arcane')||by(e.data.archiveAction).length!==1);
     if(invalid||(!a&&history.length>0)||(a&&(!woods||!validateArchive(a)||!has('discover')||
       (a.visitor!==undefined&&a.visitor!==woods.visitor)||
       !timeline.events.some(e=>e.type==='woodland_loot'&&by('discover')[0].parents.includes(e.id)&&e.data.life===by('discover')[0].data.life)||

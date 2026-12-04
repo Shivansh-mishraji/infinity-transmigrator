@@ -133,10 +133,10 @@ function render() {
   const body = currentLife(state);
   const adult = embodiedAdult(state);
   const woods = instance.woodland;
-  const inWoods = woods?.visitor === body.number;
+  const inWoods = !body.death&&woods?.visitor === body.number;
   const fighter = woods?.fighters[body.number];
   const archive=instance.archive;
-  const inArchive=archive?.visitor===body.number;
+  const inArchive=!body.death&&archive?.visitor===body.number;
   const position = inArchive?archive!.position:inWoods ? woods!.position : instance.position ?? spawn;
   const realm = worlds.findIndex(world => world.id === state.world);
   const adjacent = !inWoods && distance(position, meeting) <= 1;
