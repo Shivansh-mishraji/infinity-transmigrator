@@ -42,7 +42,7 @@ async function walk(dir) {
   for (const entry of await readdir(dir, { withFileTypes:true })) {
     const path = join(dir,entry.name);
     if (entry.isDirectory()) result.push(...await walk(path));
-    else if (!['sw.js','asset-manifest.json','start-offline.py','OFFLINE-PLAY.txt'].includes(relative(dist,path))) result.push(path);
+    else if (!['sw.js','asset-manifest.json','start-offline.py','start-offline.cmd','OFFLINE-PLAY.txt'].includes(relative(dist,path))) result.push(path);
   }
   return result;
 }
@@ -58,5 +58,6 @@ const manifest = {version, assets};
 await writeFile(join(dist,'asset-manifest.json'), JSON.stringify(manifest,null,2)+'\n');
 await writeFile(join(dist,'sw.js'), 'const RELEASE = '+JSON.stringify(manifest)+';\n'+template);
 await copyFile(new URL('./start-offline.py',import.meta.url),join(dist,'start-offline.py'));
-await writeFile(join(dist,'OFFLINE-PLAY.txt'),'Extract this complete directory. With Python 3 installed, run python start-offline.py (or python3 start-offline.py). Open http://127.0.0.1:8765/. No Internet or developer-side service is required. Keep the same browser profile and port for saves. Export journeys before moving devices or clearing data. Do not expose the loopback server to the public network.\n');
+await copyFile(new URL('./start-offline.cmd',import.meta.url),join(dist,'start-offline.cmd'));
+await writeFile(join(dist,'OFFLINE-PLAY.txt'),'Extract this complete directory. On Windows with Python 3 installed, double-click start-offline.cmd. Alternatively, run python start-offline.py (or python3 start-offline.py). Open http://127.0.0.1:8765/. No Internet or developer-side service is required. Keep the same browser profile and port for saves. Export journeys before moving devices or clearing data. Do not expose the loopback server to the public network.\n');
 console.log('Offline release '+version+' contains '+assets.length+' verified asset entries.');

@@ -51,7 +51,7 @@ export function create(seed = 1, world = "arcane", name?:string,profile?:Profile
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
  const initial=makeLife(seed,1,'root',world,0,'initial');
  if(profile){initial.profile=profileSchema.parse(profile);initial.strength=Math.max(1,initial.strength+talents[initial.profile.background].strength);}
- const s: GameState = {version:17,bodies:[initial],seed,seq:0,soul:{id:"player",...(name!==undefined?{name:name.trim()}:{}),xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:18,bodies:[initial],seed,seq:0,soul:{id:"player",...(name!==undefined?{name:name.trim()}:{}),xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(), ...(w.id === 'arcane' ? { granary: initialGranary(), farmPouches: {} } : {}),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }

@@ -41,6 +41,7 @@ test('crafted arrows and bow wear are atomic, fork local, replayable and persist
  const bad=structuredClone(s);w(bad).inventory.arrows[1]=4;assert.throws(()=>importLegacy(JSON.stringify(bad)),/Invalid inventory/);
  for(let i=0;i<8;i++)s=woods(s,'tick');assert.equal(w(s).woodland.fighters[1].projectile,undefined);
  const old=create();old.version=16;assert.deepEqual(importLegacy(JSON.stringify(old)),create());
+ const v17=structuredClone(s);v17.version=17;assert.deepEqual(importLegacy(JSON.stringify(v17)),s);
 });
 test('farming mastery reduces time without creating extra wages',()=>{
  let s=move(create(),'south');

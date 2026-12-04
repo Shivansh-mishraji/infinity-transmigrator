@@ -409,7 +409,7 @@ test('record equipment beneficiary and observe one transfer after death',async({
  await page.reload();await expect(page.locator('#estate-status')).toContainText('Wooden club → Kael Ashford');
 });
 
-test('craft a hunting bow, aim and fire on mobile; guidance remains disabled across reload',async({page})=>{
+test('craft a hunting bow, aim and fire on mobile; guidance remains disabled across reload',async({page},info)=>{
  test.setTimeout(90000);await page.setViewportSize({width:390,height:844});await page.goto('/');
  await expect(page.locator('#notice')).toContainText('New journey');
  await page.getByRole('button',{name:'Hide guidance'}).click();
@@ -428,6 +428,7 @@ test('craft a hunting bow, aim and fire on mobile; guidance remains disabled acr
  await walk('north');for(let i=0;i<6;i++)await walk('east');await walk('south');
  await page.getByRole('button',{name:'Enter Alderwake Wood'}).click();
  await expect(page.locator('#archery-status')).toContainText('Arrows 4');
+ await page.screenshot({path:info.outputPath('mobile-archery.png'),fullPage:true});
  await page.locator('#aim').selectOption('east');
  await page.getByRole('button',{name:'Shoot arrow'}).click();
  await expect(page.locator('#archery-status')).toContainText('Arrows 3');
@@ -435,7 +436,7 @@ test('craft a hunting bow, aim and fire on mobile; guidance remains disabled acr
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-test('customized body profile persists and specialty improves farming',async({page})=>{
+test('customized body profile persists and specialty improves farming',async({page},info)=>{
  await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
  await page.getByText('Create a new character',{exact:true}).click();
  await page.locator('#character-name').fill('Rowan');
@@ -448,6 +449,7 @@ test('customized body profile persists and specialty improves farming',async({pa
  await page.getByRole('button',{name:'Walk south'}).click();
  for(const day of [3,6,8]){await page.getByRole('button',{name:'Work the Vesper fields'}).click();await expect(page.locator('#status')).toContainText('Day '+day);}
  await page.reload();await expect(page.locator('#body')).toContainText('farmhand');await expect(page.locator('#status')).toContainText('Day 8');
+ await page.screenshot({path:info.outputPath('custom-character.png'),fullPage:true});
 });
 
 test('earn a cooperative room and retain it after reload',async({page})=>{

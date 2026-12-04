@@ -36,12 +36,14 @@ jobs:
           git bundle verify checkpoint/INFINITY-history.bundle
           unzip -tq checkpoint/INFINITY-source.zip
           unzip -tq checkpoint/INFINITY-offline-build.zip
-          cp OFFLINE_VERIFICATION.md TEST_REPORT.md PLAYING_ARCANE.md ASSET_LICENSES.md checkpoint/
+          cp OFFLINE_VERIFICATION.md TEST_REPORT.md PLAYING_ARCANE.md ASSET_LICENSES.md PERFORMANCE.md RELEASE_NOTES.md ANDROID_PREPARATION.md checkpoint/
           find test-results -path '*offline-journeys*' -name performance.json -exec cp {} checkpoint/PERFORMANCE.json \;
           node --experimental-strip-types tools/profile.mjs > checkpoint/SIMULATION_PERFORMANCE.json
           find test-results -name offline-gameplay.png -exec cp {} checkpoint/ \;
           find test-results -path '*offline-journeys*' -name archive-gameplay.png -exec cp {} checkpoint/ \;
           find test-results -path '*offline-journeys*' -name archive-boss.png -exec cp {} checkpoint/ \;
+          find test-results -path '*offline-journeys*' -name mobile-archery.png -exec cp {} checkpoint/ \;
+          find test-results -path '*offline-journeys*' -name custom-character.png -exec cp {} checkpoint/ \;
           git rev-parse HEAD > checkpoint/COMMIT.txt
           (cd checkpoint && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4

@@ -35,8 +35,10 @@ export function guidanceAction(c:Command){
   if(c.action==='heal'||c.action==='mending'||c.action==='rest')guidanceMark('heal');
  }
 }
+let rendered='';
 export function renderGuidance(){
- const seen=read(),next=lessons.find(([id])=>!seen.has(id)),progress=document.querySelector('#tutorial-progress')!,task=document.querySelector('#tutorial-current')!,skip=document.querySelector<HTMLButtonElement>('#tutorial-next')!;
+ const seen=read(),signature=JSON.stringify([...seen].sort());if(rendered===signature)return;rendered=signature;
+ const next=lessons.find(([id])=>!seen.has(id)),progress=document.querySelector('#tutorial-progress')!,task=document.querySelector('#tutorial-current')!,skip=document.querySelector<HTMLButtonElement>('#tutorial-next')!;
  progress.textContent=lessons.filter(([id])=>seen.has(id)).length+' / '+lessons.length+' lessons practiced or skipped';
  task.textContent=next?next[1]+': '+next[2]:'Tutorial finished. Continue your own adventure.';
  skip.hidden=!next;skip.onclick=()=>{if(next)guidanceMark(next[0]);};

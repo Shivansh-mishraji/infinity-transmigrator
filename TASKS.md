@@ -1420,3 +1420,5 @@ Partial delivery and the next implementation task are tracked in staging order i
 - Tutorials/navigation: contextual skippable guidance and discovered regions; full interactive onboarding open.
 - Performance: hosted UI timing and engine throughput candidate; not physical-device profiling.
 - Release: keep all final gates open until verification and manual player quality checks; no RC tag or main merge.
+
+- Verified a47533d7 character profile/room/delayed outcomes and production profiling (72 Node/45 Chromium). Expanded skills and 14 action-tracking lessons candidate: validate physical action effects, legacy replay, tutorial persistence, offline browser suite. Preserve pending manual visual/audio and physical-device gates. RC1 not approved. Android toolchain evaluation recorded in ANDROID_PREPARATION.md.

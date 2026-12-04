@@ -314,7 +314,7 @@ function validateWoodland(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyWoodland = bodyState.extend({ version: z.literal(11) }).superRefine(validateWoodland);
-const currentSchema = bodyState.extend({ version: z.literal(17) }).superRefine((state, ctx) => {
+const currentSchema = bodyState.extend({ version: z.literal(18) }).superRefine((state, ctx) => {
   validateWoodland(state, ctx);
   const lessons = new Set<string>();
   const emberLessons = new Set<string>();
@@ -379,7 +379,7 @@ function migrateMagic(state: BodyState): GameState {
   for (const timeline of Object.values(state.branches)) {
     for (const fighter of Object.values(timeline.worlds.arcane.woodland?.fighters ?? {})) fighter.magic ??= freshMagic();
   }
-  return currentSchema.parse({ ...state, version: 17 });
+  return currentSchema.parse({ ...state, version: 18 });
 }
 
 function migrateArcane(state: BodyState): GameState {
@@ -501,9 +501,9 @@ export function parseGame(value: unknown): GameState {
     const old=bodyState.parse(value);
     const first=Object.values(old.branches).flatMap(b=>b.events).filter(e=>e.type==='archive_event'&&e.data.archiveAction==='treasure').sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1)))[0];
     if(first)old.soul.mendingLesson=first.id;
-    return gameSchema.parse({...old,version:17});
+    return gameSchema.parse({...old,version:18});
   }
-  if(typeof value==='object'&&value!==null&&'version' in value&&value.version===16)return gameSchema.parse({...value,version:17});
+  if(typeof value==='object'&&value!==null&&'version' in value&&(value.version===16||value.version===17))return gameSchema.parse({...value,version:18});
   return gameSchema.parse(value);
 }
 
