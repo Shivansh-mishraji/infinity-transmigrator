@@ -1,0 +1,65 @@
+name: Windows standalone launcher
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: npm ci
+      - run: npm run typecheck && npm run build
+      - name: Build self-contained Windows x64 executable
+        shell: pwsh
+        run: |
+          Copy-Item dist tools/windows-launcher/dist -Recurse
+          New-Item -ItemType Directory -Force windows-checkpoint | Out-Null
+          $env:CGO_ENABLED = '0'
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+          go build -trimpath -ldflags="-s -w" -o windows-checkpoint/INFINITY-First-Adventure.exe tools/windows-launcher/main.go
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & windows-checkpoint/INFINITY-First-Adventure.exe -verify
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify executable on Windows and bundled HTTP responses
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path windows-checkpoint/INFINITY-First-Adventure.exe).Path
+          $p = Start-Process -FilePath $exe -ArgumentList '-no-browser' -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/infinity-out.txt" -RedirectStandardError "$env:RUNNER_TEMP/infinity-err.txt"
+          try {
+            $base = 'http://127.0.0.1:8765'
+            $manifest = $null
+            for ($i=0; $i -lt 20; $i++) {
+              try { $manifest = Invoke-RestMethod "$base/asset-manifest.json"; break } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if ($null -eq $manifest) { throw "Launcher failed to start" }
+            $count = 0
+            foreach ($asset in $manifest.assets) {
+              $tmp = Join-Path $env:RUNNER_TEMP "infinity-asset-$count"
+              Invoke-WebRequest "$base$($asset.path)" -OutFile $tmp
+              if ((Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower() -ne $asset.sha256) { throw "Asset hash mismatch $($asset.path)" }
+              $count++
+            }
+            Invoke-WebRequest "$base/sw.js" -OutFile "$env:RUNNER_TEMP/infinity-sw.js"
+            $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+            @{platform='Windows hosted x64'; launched=$true; verifiedAssets=$count; productionVersion=$manifest.version; sha256=$hash; bytes=(Get-Item $exe).Length; browserOpened=$false; physicalDeviceTested=$false; codeSigned=$false} | ConvertTo-Json | Set-Content windows-checkpoint/EXE_VERIFICATION.json
+            "$hash  INFINITY-First-Adventure.exe" | Set-Content windows-checkpoint/SHA256SUMS.txt
+            git rev-parse HEAD | Set-Content windows-checkpoint/COMMIT.txt
+          } finally { if (!$p.HasExited) { Stop-Process -Id $p.Id -Force } }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: INFINITY-windows-executable
+          path: windows-checkpoint/
+          retention-days: 7
+          if-no-files-found: error

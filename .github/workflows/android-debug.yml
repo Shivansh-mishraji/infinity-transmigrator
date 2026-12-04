@@ -5,7 +5,7 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,7 +21,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-          cache-disabled: true
+          cache-disabled: false
+          cache-read-only: false
       - run: npm ci
       - run: npm run typecheck && npm run build
       - name: Provision official Android SDK
@@ -44,12 +45,20 @@ jobs:
       - name: Build debug APK
         run: |
           sdkmanager --list_installed
-          gradle -p android --no-daemon :app:assembleDebug
+          # Reuse downloaded artifacts and retry only documented transient failures.
+          for attempt in 1 2 3; do
+            if gradle -p android --no-daemon --max-workers=2 :app:assembleDebug > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
+              cat "$RUNNER_TEMP/gradle-build.log"; break
+            fi
+            cat "$RUNNER_TEMP/gradle-build.log"
+            if [ "$attempt" = 3 ] || ! grep -Eqi '429|502|503|504|timed out|connection reset' "$RUNNER_TEMP/gradle-build.log"; then exit 1; fi
+            sleep $((attempt * 60))
+          done
       - name: Verify packaged asset bytes, signature and permissions
         run: |
           mkdir -p android-checkpoint
-          cp android/app/build/outputs/apk/debug/app-debug.apk android-checkpoint/INFINITY-First-Adventure-debug.apk
-          APK=android-checkpoint/INFINITY-First-Adventure-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk android-checkpoint/INFINITY-First-Adventure.apk
+          APK=android-checkpoint/INFINITY-First-Adventure.apk
           python3 tools/verify-apk.py "$APK" > android-checkpoint/APK_VERIFICATION.json
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           test -n "$signer"
