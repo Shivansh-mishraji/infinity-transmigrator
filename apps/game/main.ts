@@ -1,3 +1,5 @@
+import {profileSchema,talents,skinTones,hairstyles,hairColors,outfits,backgrounds,type Profile} from '../../packages/souls/profile.ts';
+import {draw} from '../../packages/souls/index.ts';
 import {skills,practice,mastery,craftDays,type Skill} from '../../packages/simulation/skills.ts';
 import {type Aim} from '../../packages/combat/projectile.ts';
 import {audioScene,feedback} from './audio.ts';
@@ -106,14 +108,14 @@ function renderInventory() {
   element('arrow-count').textContent='Quiver: '+arrows+'/24 arrows (four per timber and stone)';
   element<HTMLButtonElement>('make-arrows').disabled=!atBench||!embodiedAdult(state)||pack.timber<1||pack.stone<1||arrows>20;
   const events=state.branches[state.active].events;
-  element('skill-list').replaceChildren(...Object.entries(skills).map(([id,def])=>{const li=document.createElement('li');li.textContent=def.name+' · Level '+(1+mastery(events,state.soul.life,id as Skill))+' · '+practice(events,state.soul.life,id as Skill)+' activities. '+def.effect;return li;}));
+  element('skill-list').replaceChildren(...Object.entries(skills).map(([id,def])=>{const li=document.createElement('li');li.textContent=def.name+' · Level '+(1+mastery(events,state.soul.life,id as Skill,currentLife(state).profile?.background))+' · '+practice(events,state.soul.life,id as Skill)+' activities. '+def.effect;return li;}));
   const previous=toolSelection.value;
   const owned=Object.entries(inventory.tools??{}).filter(([,t])=>t.life===state.soul.life&&(t.custody==='pack'||t.custody==='locker'));
   toolSelection.replaceChildren(...owned.map(([id,t])=>new Option(`${definitionOf(t).name} ${id} · ${t.durability}/${definitionOf(t).maxDurability} · ${t.custody}`,id)));
   if(owned.some(([id])=>id===previous))toolSelection.value=previous;
   const tool=inventory.tools?.[toolSelection.value],d=tool?definitionOf(tool):undefined;
   const kind=recipeSelection.value as Kind,recipe=equipment[kind];
-  element('equipment-recipe-info').textContent=Object.entries(recipe.recipe).filter(([,n])=>n>0).map(([id,n])=>n+' '+id).join(' + ')+` · ${craftDays(recipe.days,events,state.soul.life)} day(s) · ${recipe.massGrams/1000} kg · Strength ${recipe.strength} to equip.`;
+  element('equipment-recipe-info').textContent=Object.entries(recipe.recipe).filter(([,n])=>n>0).map(([id,n])=>n+' '+id).join(' + ')+` · ${craftDays(recipe.days,events,state.soul.life,currentLife(state).profile?.background)} day(s) · ${recipe.massGrams/1000} kg · Strength ${recipe.strength} to equip.`;
   element('tool-status').textContent=tool&&d?`${tool.equipped?'Equipped':'Unequipped'} · ${tool.durability===0?'Broken':`Condition ${tool.durability} / ${d.maxDurability}`} · ${tool.custody} · ${d.slot}`:'No equipment owned yet.';
   const toolAllowed={make:canMake(pack,kind),equip:tool?.custody==='pack'&&tool.durability>0&&!tool.equipped&&currentLife(state).strength>=d!.strength,store:tool?.custody==='pack',retrieve:tool?.custody==='locker'&&carriedMass+d!.massGrams<=packLimitGrams,repair:tool?.custody==='pack'&&tool.durability<d!.maxDurability&&pack.timber>=1};
   for(const operation of toolActions){
@@ -176,7 +178,7 @@ function render() {
     : host.alive ? adjacent ? `${host.name} is within speaking distance.` : `${host.name} awaits by the pool.` : `${host.name} has died.`);
   const age = Math.floor(body.ageDays / daysPerYear);
   element('body').textContent = body.death ? 'Disembodied soul · Choose your next life.' :
-    `${state.soul.name?state.soul.name+' · ':''}${origins[body.world].birthplace} · Age ${age} · Physical strength ${body.strength}`;
+    `${state.soul.name?state.soul.name+' · ':''}${origins[body.world].birthplace} · Age ${age} · Physical strength ${body.strength}${body.profile?' · '+body.profile.background:''}`;
   help.disabled = !adult || !adjacent || !host.alive;
   talk.disabled = help.disabled;
   element<HTMLButtonElement>('challenge').disabled = help.disabled;
@@ -235,6 +237,8 @@ function render() {
   element('region-discovery').textContent='Vesper Hollow'+(woods?' → Alderwake Wood':' → Undiscovered east trail')+(a?' → Forgotten Archive':'');
   const archivePanel=element('archive-panel');
   archivePanel.hidden=state.world!=='arcane'||(!inArchive&&!(inWoods&&same(position,archiveGate))&&!(a?.treasure&& !inWoods));
+  const legacy=branch.events.findLast(e=>e.type==='archive_legacy');
+  element('journal-aftermath').textContent=legacy?.data.summary??(a?.outcome?'The consequences will develop over the coming month.':'');
   const journal=element('quest-journal');
   journal.textContent=state.world!=='arcane'?'':a?.outcome?'Adventure complete · '+({reveal:'Kael safeguards the warning.',private:'The witness knowledge remains yours.',institution:'The public archive safeguards the Ledger.'}[a.outcome]):a?.treasure?'Return to the village pool and decide the fate of the Witness Ledger.':a?.pacified||a?.enemies.archivist.health===0?'Recover the Witness Ledger in the vault.':a?.rune?'Overcome the Hollow Archivist, or recite the witness oath.':a?.document?'Activate the witness rune or find the lower passage.':a?.sealed?'Study the library catalogue.':a?'Read the inscription and open the witness door.':woods?.loot?'Show the seal to Kael, prepare, then explore the ruined eastern arch.':'Investigate the woodland disturbance. Train and prepare at the village before you leave.';
   element('archive-lore').textContent=a?.treasure?archiveStory.treasure:a?.rune?archiveStory.rune:a?.document?archiveStory.document:a?.inscription?archiveStory.inscription:'The ruined arch opens into a buried witness hall.';
@@ -390,7 +394,7 @@ function render() {
     }
     return line;
   }));
-  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined,fighter);
+  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined,fighter,body.profile);
 }
 
 async function perform(operation: () => Promise<void>) {
@@ -458,10 +462,24 @@ function run(action: Command) {
 }
 
 element('load').onclick = () => void perform(() => load(slotControl.value as Slot));
+const profileFields={skin:skinTones,hair:hairstyles,hairColor:hairColors,clothing:outfits,background:backgrounds};
+function readProfile():Profile{return profileSchema.parse(Object.fromEntries(Object.keys(profileFields).map(id=>[id,element<HTMLSelectElement>('profile-'+id).value])));}
+function describeProfile(){const p=readProfile();element('profile-effect').textContent=talents[p.background].description+' Specialties reach each mastery threshold after two activities instead of three.';}
+for(const [id,choices] of Object.entries(profileFields)){
+ const control=element<HTMLSelectElement>('profile-'+id);control.replaceChildren(...choices.map(x=>new Option(x,x)));
+ if(id==='skin')control.value='warm';
+ control.onchange=describeProfile;
+}
+element('profile-random').onclick=()=>{
+ const seed=element<HTMLInputElement>('character-seed').valueAsNumber;if(!Number.isSafeInteger(seed))return;
+ for(const [id,choices] of Object.entries(profileFields))element<HTMLSelectElement>('profile-'+id).value=choices[draw(seed,'profile:'+id)%choices.length];
+ describeProfile();
+};
+describeProfile();
 element('new-game').onclick=()=>void perform(async()=>{
  const name=element<HTMLInputElement>('character-name').value.trim();
  const seed=element<HTMLInputElement>('character-seed').valueAsNumber;
- const next=create(seed,'arcane',name);
+ const next=create(seed,'arcane',name,readProfile());
  const target=slotControl.value as Slot;
  const previous=await (await database).load(target);
  if(previous&&!confirm('Replace this save slot with a new character? Export the old journey first.'))return;
@@ -534,7 +552,9 @@ element('fork').onclick = () => run({ type: 'fork' });
 element('switch').onclick = () => run({ type: 'switch', id: timelines.value });
 talk.onclick = () => {
   const host = state.branches[state.active].worlds[state.world].npcs[0];
-  dialogue.textContent = `${host.name} · ${localGreeting(state, host.id)}`;
+  const area=state.branches[state.active].worlds[state.world];
+  const shared=area.archive?.outcome==='reveal'?' The Ledger warns against a single enforced future. I am preparing a lesson for the village.':area.archive?.outcome==='institution'?' The steward is responsible for the public Ledger; its records belong to the settlement.':'';
+  dialogue.textContent = `${host.name} · ${localGreeting(state, host.id)}${shared}`;
   dialogue.hidden = false;
 };
 help.onclick = () => run({ type: 'intervene', id: state.world + ':hero', action: 'help' });

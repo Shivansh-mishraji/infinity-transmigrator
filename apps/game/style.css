@@ -33,3 +33,5 @@ input:not([type=file]):not([type=checkbox]):not([type=range]){max-width:12rem;ba
 .legend{color:#afc0ac;font-size:.85rem;}
 #archive-panel h2,.quest h2{color:var(--gold);}
 @media(max-width:480px){main{width:calc(100% - 1rem);margin:.7rem auto;}button,select{font-size:.86rem;padding:.45rem .55rem;}#hud-bars{gap:.4rem;}.controls{gap:.3rem;}.quest,#archive-panel{padding:.55rem .7rem;}}
+
+.profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:.5rem;margin:.8rem 0}.profile-grid label{display:flex;flex-direction:column;gap:.25rem}#archery{margin:.6rem 0;align-items:center}#archery-status{flex:1;min-width:120px}#directions{touch-action:manipulation}#directions button,#shoot{min-height:44px}#tutorial-tip{line-height:1.5}

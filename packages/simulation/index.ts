@@ -1,3 +1,4 @@
+import {profileSchema,talents,type Profile} from '../souls/profile.ts';
 import {mastery,craftDays} from './skills.ts';
 import {aimSchema,launch,type Aim} from '../combat/projectile.ts';
 import {attackCost} from '../combat/equipment.ts';
@@ -43,11 +44,13 @@ const directions = {
 } as const;
 const clone = structuredClone;
 function fail(message: string): never { throw new Error(message); }
-export function create(seed = 1, world = "arcane", name?:string): GameState {
+export function create(seed = 1, world = "arcane", name?:string,profile?:Profile): GameState {
  if(name!==undefined&&(!name.trim()||name.trim().length>40))fail("Choose a name between 1 and 40 characters");
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:17,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",...(name!==undefined?{name:name.trim()}:{}),xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const initial=makeLife(seed,1,'root',world,0,'initial');
+ if(profile){initial.profile=profileSchema.parse(profile);initial.strength=Math.max(1,initial.strength+talents[initial.profile.background].strength);}
+ const s: GameState = {version:17,bodies:[initial],seed,seq:0,soul:{id:"player",...(name!==undefined?{name:name.trim()}:{}),xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(), ...(w.id === 'arcane' ? { granary: initialGranary(), farmPouches: {} } : {}),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -91,7 +94,7 @@ export function command(input: GameState, c: Command): GameState {
   const p=w.woodland!.fighters[body.number],gear=combatEquipment(w.inventory,body.number);
   if(!gear.main||gear.main[1].kind!=='bow'||!w.inventory.arrows?.[body.number])fail('Equip a usable bow and craft arrows');
   if(p.projectile||p.swing||p.guard||p.cooldown||p.stamina<attackCost(gear.gear)||w.archive?.cast)fail('Recover before shooting');
-  const bonus=mastery(b.events,body.number,'archery');
+  const bonus=mastery(b.events,body.number,'archery',body.profile?.background);
   spendArrow(w.inventory,body.number,gear.main[0]);p.stamina-=attackCost(gear.gear);p.cooldown=4;
   const shot=event(s,b,s.world,'arrow_shot',{life:body.number,tool:gear.main[0],summary:'Released a hunting arrow.'},[gear.main[0]]);
   p.projectile={...launch(inArchive?w.archive!.position:w.woodland!.position,c.aim,bonus),receipt:shot};break;
@@ -326,7 +329,7 @@ export function command(input: GameState, c: Command): GameState {
    const kind=c.kind??'drawknife';
    if(!equipmentKind.safeParse(kind).success||(c.operation!=='make'&&c.kind))fail('Invalid equipment kind');
    if(c.operation==='equip'){const t=w.inventory.tools?.[c.id??''];if(t&&body.strength<definitionOf(t).strength)fail('Train physical strength before equipping this item');}
-   const duration=c.operation==='make'?craftDays(equipment[kind].days,b.events,body.number):c.operation==='repair'?1:0;
+   const duration=c.operation==='make'?craftDays(equipment[kind].days,b.events,body.number,body.profile?.background):c.operation==='repair'?1:0;
    if (duration >= body.lifespan - body.ageDays) fail('The body cannot complete the work');
    if (duration) advance(s, duration);
    const id = event(s, b, s.world, 'tool_transaction', {
@@ -341,7 +344,7 @@ export function command(input: GameState, c: Command): GameState {
    const position = w.position ?? spawn;
    const spot = workSite(c.operation, c.item);
    if (position.x !== spot.x || position.y !== spot.y) fail('Move to the resource or warehouse first');
-   const duration = c.operation === 'craft' ? craftDays(3,b.events,body.number) : c.operation === 'gather' ? 1 : 0;
+   const duration = c.operation === 'craft' ? craftDays(3,b.events,body.number,body.profile?.background) : c.operation === 'gather' ? 1 : 0;
    if (duration >= body.lifespan - body.ageDays) fail('The body cannot finish this activity');
    transact(w.inventory, c.operation, c.item, body.number);
    if (duration) advance(s, duration);
@@ -355,7 +358,7 @@ export function command(input: GameState, c: Command): GameState {
    }
    const pouches = w.farmPouches!;
    if ((pouches[body.number] ?? 0) >= 12 || w.granary.stock === 0) fail('No wage available or ration pouch full');
-   const duration=mastery(b.events,body.number,'farming')?2:3;
+   const duration=mastery(b.events,body.number,'farming',body.profile?.background)?2:3;
    if (body.lifespan - body.ageDays <= duration) fail('The body cannot finish this shift');
    const account = { provisions: pouches[body.number] ?? 0 };
    const paid = payRations(w.granary, account, 2);
@@ -526,6 +529,18 @@ function updateWorlds(state: GameState, timeline: Timeline, training: boolean, b
       if (birthday && ++npc.age >= 85) {
         npc.alive = false;
         npc.lastCause = event(state, timeline, definition.id, 'death', { npc: npc.id });
+      }
+    }
+    if(definition.id==='arcane'&&training&&world.archive?.outcome&&!timeline.events.some(e=>e.type==='archive_legacy')){
+      const choice=world.archive.outcome;
+      const decision=timeline.events.findLast(e=>e.type==='archive_event'&&e.data.archiveAction===choice);
+      if(decision&&timeline.day>=decision.day+30){
+        const recipient=world.npcs[choice==='institution'?1:0];
+        const active=choice!=='private'&&recipient.alive;
+        if(active){recipient.skill+=3;recipient.goal=choice==='reveal'?'Teach the witness history':'Organize public witness records';}
+        const summary=choice==='private'?'The private Ledger remains undisclosed; the village learned nothing new.':active?(choice==='reveal'?'Kael prepared a witness-history lesson.':'The steward organized a public witness collection.'):'The intended keeper died before the knowledge could be shared.';
+        const id=event(state,timeline,'arcane','archive_legacy',{life:decision.data.life,archiveAction:choice,summary},[decision.id]);
+        if(active)recipient.lastCause=id;
       }
     }
     if (world.household && (training || birthday)) updateHousehold(state, timeline, definition.id, training, conditions, funding);

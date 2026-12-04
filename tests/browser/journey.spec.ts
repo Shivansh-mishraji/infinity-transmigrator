@@ -434,3 +434,18 @@ test('craft a hunting bow, aim and fire on mobile; guidance remains disabled acr
  await page.reload();await expect(page.locator('#archery-status')).toContainText('Arrows 3');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('customized body profile persists and specialty improves farming',async({page})=>{
+ await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
+ await page.getByText('Create a new character',{exact:true}).click();
+ await page.locator('#character-name').fill('Rowan');
+ await page.locator('#profile-background').selectOption('farmhand');
+ await page.locator('#profile-skin').selectOption('deep');
+ await page.locator('#profile-hair').selectOption('long');
+ await page.locator('#profile-clothing').selectOption('indigo');
+ await page.getByRole('button',{name:'Create character'}).click();
+ await expect(page.locator('#body')).toContainText('Rowan');await expect(page.locator('#body')).toContainText('farmhand');
+ await page.getByRole('button',{name:'Walk south'}).click();
+ for(const day of [3,6,8]){await page.getByRole('button',{name:'Work the Vesper fields'}).click();await expect(page.locator('#status')).toContainText('Day '+day);}
+ await page.reload();await expect(page.locator('#body')).toContainText('farmhand');await expect(page.locator('#status')).toContainText('Day 8');
+});

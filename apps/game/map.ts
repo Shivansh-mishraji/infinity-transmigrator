@@ -1,3 +1,4 @@
+import {type Profile} from '../../packages/souls/profile.ts';
 import {archiveTerrain,archiveGate,archiveEntrance,sealDoor,runeDoor,secretDoor,inscription,library,rune,secret,discovery,enemyIds,livingEnemy,trapTile,type Archive} from '../../packages/combat/archive.ts';
 import {balmPatch,villageGate,woodlandGate,woodlandTerrain,type Woodland,type Fighter} from '../../packages/combat/woodland.ts';
 import {deposits,facility} from '../../packages/resources/inventory.ts';
@@ -26,10 +27,11 @@ const spriteColors:Record<string,Record<string,string>>={
  archivist:{o:'#1c2030',b:'#b2a0d2',s:'#ead9ba',y:'#f9bc78',c:'#665689',g:'#d5b568'},
 };
 const animation=new WeakMap<HTMLCanvasElement,{x:number;y:number;region:string;health:number;frame?:number}>();
-export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,position:Point,hostPresent:boolean,adult:boolean,woods?:Woodland,archive?:Archive,fighter?:Fighter){
+export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,position:Point,hostPresent:boolean,adult:boolean,woods?:Woodland,archive?:Archive,fighter?:Fighter,profile?:Profile){
  const context=canvas.getContext('2d');if(!context)return;const ctx=context;
  const region=archive?'archive':woods?'woodland':world;
  const old=animation.get(canvas);if(old?.frame!==undefined)cancelAnimationFrame(old.frame);
+ const palette=profile?{...personPalette,s:{light:'#f4d9b4',warm:'#eac69a',brown:'#b98558',deep:'#795037'}[profile.skin],h:{chestnut:'#634c38',black:'#24252b',silver:'#bbc2c6',copper:'#b96f43'}[profile.hairColor],c:{moss:'#5eaa91',indigo:'#777cbe',ochre:'#ba8f4f'}[profile.clothing]}:personPalette;
  const health=fighter?.health??20,hit=Boolean(old&&old.region===region&&health<old.health);
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||Boolean(document.querySelector<HTMLInputElement>('#reduce-motion')?.checked);
  const moving=Boolean(!reduce&&old&&old.region===region&&Math.abs(old.x-position.x)+Math.abs(old.y-position.y)===1);
@@ -109,7 +111,10 @@ export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,posit
    if(fighter?.guard){ctx.strokeStyle='#b9d2d8';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x*tile+16,p.y*tile+16,14,0,Math.PI*2);ctx.stroke();}
    if(fighter?.magic?.remaining||fighter?.magic?.preparing){ctx.strokeStyle='#88c9e7';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x*tile+16,p.y*tile+16,15,0,Math.PI*2);ctx.stroke();}
    if(archive?.cast){ctx.strokeStyle='#ffbd6b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x*tile+16,p.y*tile+16,13,0,Math.PI*2);ctx.stroke();}
-   sprite(p,'person',hit&&t<.7?{...personPalette,c:'#e68a75'}:personPalette,moving?Math.floor(t*4)%2:0);
+   sprite(p,'person',hit&&t<.7?{...palette,c:'#e68a75'}:palette,moving?Math.floor(t*4)%2:0);
+   if(profile?.hair==='long'){rect(Math.round(p.x*tile)+7,Math.round(p.y*tile)+7,3,10,palette.h);rect(Math.round(p.x*tile)+21,Math.round(p.y*tile)+7,3,10,palette.h);}
+   if(profile?.hair==='cropped')rect(Math.round(p.x*tile)+10,Math.round(p.y*tile)+5,12,3,palette.s);
+   if(fighter?.projectile?.windup){ctx.strokeStyle='#d3ae79';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x*tile+18,p.y*tile+14,8,-1.4,1.4);ctx.stroke();}
    if(fighter?.swing){ctx.strokeStyle='#edd8a4';ctx.lineWidth=3;ctx.beginPath();ctx.arc(p.x*tile+16,p.y*tile+16,14,-1.2,1.2);ctx.stroke();}
   }
  }

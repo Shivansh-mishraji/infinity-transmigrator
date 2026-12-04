@@ -46,6 +46,10 @@ test('archive seal, mechanisms, unique ledger, alternate decisions and migration
  const root=command(revealed,{type:'switch',id:'root'});const privateChoice=act(root,'private');
  assert.equal(a(privateChoice).outcome,'private');assert.equal(privateChoice.soul.xp,root.soul.xp+20);
  assert.equal(privateChoice.branches[fork.active].worlds.arcane.archive.outcome,'reveal');
+ const later=command(privateChoice,{type:'advance',days:60});
+ assert.equal(later.branches.root.events.filter(e=>e.type==='archive_legacy').length,1);
+ assert.match(later.branches.root.events.find(e=>e.type==='archive_legacy').data.summary,/undisclosed/);
+ assert.match(later.branches[fork.active].events.find(e=>e.type==='archive_legacy').data.summary,/lesson/);
  const publicChoice=act(original,'institution');assert.equal(w(publicChoice).npcs[1].trust,w(original).npcs[1].trust+25);
  assert.deepEqual(await importSave(await exportSave(privateChoice)),privateChoice);
  const legacy=structuredClone(privateChoice);legacy.version=15;delete legacy.soul.mendingLesson;assert.deepEqual(importLegacy(JSON.stringify(legacy)),privateChoice);

@@ -47,7 +47,7 @@
       <button id="woods-rest" hidden>Rest at the warehouse</button>
     </section>
     <section class="quest" id="tutorial-panel"><h2>Journey guidance</h2><p id="tutorial-tip"></p><button id="tutorial-skip">Hide guidance</button></section>
-    <section class="quest"><h2>Adventure journal</h2><p id="region-discovery"></p><p id="quest-journal"></p>
+    <section class="quest"><h2>Adventure journal</h2><p id="region-discovery"></p><p id="journal-aftermath"></p><p id="quest-journal"></p>
     <details><summary>How to play</summary><button id="tutorial-enable">Show contextual guidance</button><p>Walk with arrows or touch controls. Work the fields, gather timber and stone, make equipment at the bench and train before fighting. Guard when enemies telegraph a strike. Retreat to the western trail, use balm or rest at the warehouse. Save or export your journey; reincarnation preserves soul history, not ordinary possessions.</p></details></section>
     <section id="archive-panel" hidden aria-label="Forgotten Archive">
      <h2>The Drowned Archive</h2><p class="legend">E entrance · I inscription · L library · R rune · S secret catch · W Witness Ledger</p><p id="archive-lore"></p><p id="archive-hud" hidden></p>
@@ -81,7 +81,7 @@
     <p id="dialogue" aria-live="polite" hidden></p>
     </div>
     <details class="quest"><summary>Settings</summary><label><input id="audio-enabled" type="checkbox"> Enable local audio</label><p><label>Music <input id="music-volume" type="range" min="0" max="100" value="35"></label> <label>Effects <input id="effects-volume" type="range" min="0" max="100" value="55"></label></p><label><input id="reduce-motion" type="checkbox"> Reduce movement animation</label></details>
-    <details class="quest"><summary>Create a new character</summary><p>Choose a name and a world seed. The seed determines your initial body traits and simulation history. Select a save slot below before creating.</p><label>Name <input id="character-name" maxlength="40" value="Wanderer"></label> <label>World seed <input id="character-seed" type="number" step="1" value="1"></label> <button id="new-game">Create character</button></details>
+    <details class="quest"><summary>Create a new character</summary><p>Choose a name and a world seed. The seed determines your initial body traits and simulation history. Select a save slot below before creating.</p><label>Name <input id="character-name" maxlength="40" value="Wanderer"></label> <label>World seed <input id="character-seed" type="number" step="1" value="1"></label> <div class="profile-grid"><label>Skin tone <select id="profile-skin"></select></label><label>Hair style <select id="profile-hair"></select></label><label>Hair color <select id="profile-hairColor"></select></label><label>Clothing <select id="profile-clothing"></select></label><label>Background <select id="profile-background"></select></label></div><p id="profile-effect"></p><button id="profile-random">Randomize from seed</button> <button id="new-game">Create character</button></details>
     <section class="controls" aria-label="Saves">
       <label>Save slot <select id="slot"></select></label>
       <button id="load">Load slot</button>

@@ -1,3 +1,4 @@
+import {profileSchema} from '../souls/profile.ts';
 import {marketSchema,marketActionSchema,marketHistory} from '../resources/market.ts';
 import {archiveSchema,archiveActionSchema,validateArchive,enemyIds} from '../combat/archive.ts';
 import { freshMagic } from '../combat/magic.ts';
@@ -26,7 +27,7 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event','market_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','arrow_craft','arrow_shot','equipment_estate','equipment_will','equipment_inheritance', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event','archive_legacy','market_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','arrow_craft','arrow_shot','equipment_estate','equipment_will','equipment_inheritance', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(), item: itemId.optional(),
@@ -98,7 +99,7 @@ const endpoint = z.object({ branch: branchId, day: count, event: eventId });
 const life = z.object({
   number: count.min(1), branch: branchId, world: realm, enteredDay: count,
   entry: z.enum(['initial', 'legacy', 'reincarnation', 'transmigration']),
-  ageDays: count, lifespan: count.min(1), strength: count,
+  ageDays: count, lifespan: count.min(1), strength: count,profile:profileSchema.optional(),
   departure: endpoint.optional(), death: endpoint.optional(), deathCause: z.literal('combat').optional(), independent: activitySchema.optional(),
 });
 
@@ -327,6 +328,10 @@ const currentSchema = bodyState.extend({ version: z.literal(17) }).superRefine((
     const by=(kind:string)=>history.filter(e=>e.data.archiveAction===kind);
     for(const document of by('document'))emberLessons.add(document.id);
     for(const ledger of by('treasure'))mendingLessons.add(ledger.id);
+    const legacies=timeline.events.filter(e=>e.type==='archive_legacy');
+    const decision=a?.outcome?by(a.outcome)[0]:undefined;
+    if(legacies.length>1||legacies.some(e=>e.world!=='arcane'||!decision||e.day<decision.day+30||e.data.life!==decision.data.life||e.parents.length!==1||e.parents[0]!==decision.id||e.data.archiveAction!==a?.outcome))
+      ctx.addIssue({code:'custom',message:'Invalid delayed Archive consequence'});
     const has=(kind:string)=>by(kind).length===1;
     const precedes=(kind:string,parent:string)=>!has(kind)||(has(parent)&&by(kind)[0].parents.includes(by(parent)[0].id));
     const invalid=Object.entries(timeline.worlds).some(([id,w])=>id!=='arcane'&&w.archive!==undefined)||history.some(e=>e.world!=='arcane'||!e.data.archiveAction||!state.bodies.some(b=>b.number===e.data.life&&b.world==='arcane')||by(e.data.archiveAction).length!==1);
