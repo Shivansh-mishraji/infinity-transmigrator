@@ -1,0 +1,183 @@
+import { initialActivity, tickActivity } from '../ai/activity.ts';
+import { occupations } from '../../content/worlds/occupations.ts';
+import { isWalkable, spawn } from '../../content/worlds/terrain.ts';
+import { arcs } from '../../content/worlds/stories.ts';
+import { worlds } from '../../content/worlds/index.ts';
+import { adulthood, currentLife, embodiedAdult, makeLife, vesselEligibility } from '../souls/index.ts';
+import type { GameState, Timeline, GameEvent } from './schema.ts';
+
+export type Command =
+  | { type: 'move'; direction: keyof typeof directions }
+  | { type: 'fork' }
+  | { type: 'switch'; id: string }
+  | { type: 'travel'; world: string }
+  | { type: 'reincarnate'; world?: string }
+  | { type: 'train' | 'advance'; days: number }
+  | { type: 'intervene'; id: string; action: 'help' | 'challenge' };
+
+const directions = {
+  north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0],
+} as const;
+const clone = structuredClone;
+function fail(message: string): never { throw new Error(message); }
+export function create(seed = 1, world = "arcane"): GameState {
+ if (!Number.isSafeInteger(seed)) fail("Invalid seed");
+ if(!worlds.some(w=>w.id===world)) fail("Unknown world");
+ const s: GameState = {version:3,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
+ return s;
+}
+function event(s: GameState, b: Timeline, world: string, type: GameEvent["type"], data: GameEvent["data"] = {}, parents: string[] = []) {
+ const e={id:"e"+(++s.seq),day:b.day,world,type,data,parents};b.events.push(e);return e.id;
+}
+export function command(input: GameState, c: Command): GameState {
+ const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
+ const body = currentLife(s);
+ if ((c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
+   fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
+ }
+ switch(c.type){
+ case "move": {
+   if (!Object.hasOwn(directions, c.direction)) fail("Unknown direction");
+   const [dx, dy] = directions[c.direction];
+   const position = w.position ?? spawn;
+   const x = position.x + dx;
+   const y = position.y + dy;
+   if (!isWalkable(x, y)) return input;
+   w.position = { x, y };
+   break;
+ }
+ case "fork": {const id="t"+(++s.seq);s.branches[id]={...clone(b),id,parent:b.id,forkDay:b.day};s.active=id;break;}
+ case "switch": if(!Object.hasOwn(s.branches,c.id))fail("Unknown timeline");s.active=c.id;break;
+ case "travel": {
+   const reason = vesselEligibility(s, c.world);
+   if (reason) fail(reason);
+   if (!body.death && body.ageDays < adulthood) fail('Wait until this body reaches adulthood');
+   if (!body.death) {
+     body.departure = { branch: b.id, day: b.day,
+       event: event(s, b, body.world, 'body_departure', { life: body.number }) };
+     s.soul.memories.push({ branch: b.id, world: body.world, day: b.day });
+   }
+   enterLife(s, b, c.world, 'transmigration');
+   break;
+ }
+ case "train": {
+   if (!Number.isInteger(c.days) || c.days < 1 || c.days > 365) fail('Invalid duration');
+   const practiced = Math.min(c.days, body.lifespan - body.ageDays);
+   body.strength += practiced;
+   s.soul.xp += practiced;
+   advance(s, c.days);
+   break;
+ }
+ case "advance": if(!Number.isInteger(c.days)||c.days<1||c.days>3650)fail("Invalid duration");advance(s,c.days);break;
+ case "intervene": {const n=w.npcs.find(n=>n.id===c.id);if(!n?.alive)fail("Unavailable character");if(!["help","challenge"].includes(c.action))fail("Unknown action");n.trust+=c.action==="help"?30:-30;const id=event(s,b,s.world,c.action,{npc:n.id});n.lastCause=id;break;}
+ case "reincarnate": {
+   if (!body.death) fail('Reincarnation is available after death');
+   const realm = c.world ?? s.world;
+   if (!Object.hasOwn(b.worlds, realm)) fail('Unknown world');
+   enterLife(s, b, realm, 'reincarnation');
+   break;
+ }
+ default: fail("Unknown command");
+ }return s;
+}
+function enterLife(state: GameState, timeline: Timeline, world: string, entry: 'reincarnation' | 'transmigration') {
+  state.world = world;
+  state.soul.life++;
+  state.bodies.push(makeLife(state.seed, state.soul.life, timeline.id, world, timeline.day, entry));
+  delete timeline.worlds[world].position;
+  event(state, timeline, world, entry === 'reincarnation' ? 'reincarnation' : 'arrival', {
+    life: state.soul.life,
+  });
+}
+
+function advance(state: GameState, days: number) {
+  const schedules = Object.values(state.branches)
+    .sort((left, right) => left.id < right.id ? -1 : left.id === right.id ? 0 : 1)
+    .map(timeline => ({
+      timeline,
+      start: timeline.day,
+      nextTraining: 30 - timeline.day % 30,
+      nextBirthday: 365 - timeline.day % 365,
+    }));
+
+  const occupied = currentLife(state);
+  const mortalBodies = state.bodies.filter(body => !body.death).map(body => ({
+    body,
+    branch: body === occupied ? state.active : body.departure!.branch,
+    expires: body.lifespan - body.ageDays,
+  })).sort((left, right) => left.expires - right.expires || left.body.number - right.body.number);
+  let deathIndex = 0;
+  const starts = new Map(schedules.map(schedule => [schedule.timeline.id, schedule.start]));
+
+  // Dispatch by elapsed time across all timelines so batching cannot reorder event IDs.
+  for (;;) {
+    const dueDeath = mortalBodies[deathIndex]?.expires ?? Infinity;
+    const offset = schedules.reduce(
+      (next, schedule) => Math.min(next, schedule.nextTraining, schedule.nextBirthday), dueDeath,
+    );
+    if (offset > days) break;
+    for (const schedule of schedules) {
+      const training = schedule.nextTraining === offset;
+      const birthday = schedule.nextBirthday === offset;
+      if (!training && !birthday) continue;
+      if (training) schedule.nextTraining += 30;
+      if (birthday) schedule.nextBirthday += 365;
+      schedule.timeline.day = schedule.start + offset;
+      updateWorlds(state, schedule.timeline, training, birthday);
+    }
+    while (mortalBodies[deathIndex]?.expires === offset) {
+      const { body, branch } = mortalBodies[deathIndex++];
+      const timeline = state.branches[branch];
+      timeline.day = starts.get(branch)! + offset;
+      body.death = { branch, day: timeline.day,
+        event: event(state, timeline, body.world, 'body_death', { life: body.number }) };
+      if (body === occupied) state.soul.memories.push({ branch, world: body.world, day: timeline.day });
+    }
+  }
+  for (const { body, expires } of mortalBodies) body.ageDays += Math.min(days, expires);
+  for (const { timeline, start } of schedules) timeline.day = start + days;
+}
+
+function updateWorlds(state: GameState, timeline: Timeline, training: boolean, birthday: boolean) {
+  for (const definition of worlds) {
+    const world = timeline.worlds[definition.id];
+    const prior = world.lastEvent && timeline.events.findLast(item => item.id === world.lastEvent);
+    const conditions = prior && prior.type === 'crisis' ? 'crisis' :
+      prior && (prior.type === 'crisis_averted' || prior.type === 'negotiated_alliance') ? 'accord' : 'ordinary';
+    for (const npc of world.npcs) {
+      if (!npc.alive) continue;
+      if (training && npc.activity) {
+        const actor = { id: npc.id, skill: npc.skill, activity: npc.activity };
+        tickActivity(actor, timeline.day, state.seed, conditions);
+        npc.skill = actor.skill;
+      }
+      if (birthday && ++npc.age >= 85) {
+        npc.alive = false;
+        npc.lastCause = event(state, timeline, definition.id, 'death', { npc: npc.id });
+      }
+    }
+    const arc = arcs[definition.id];
+    if (world.stage >= arc.days.length || timeline.day < arc.days[world.stage]) continue;
+    const [hero, rival] = world.npcs;
+    const previous = prior;
+    const united = hero.alive && hero.trust >= arc.trust;
+    const stableAccord = united && previous && previous.type === 'negotiated_alliance';
+    const outcome: { type: GameEvent['type']; summary: string } = world.stage === 0 ? { type: 'rising_tension', summary: hero.alive ? arc.warning :
+      `Warnings of ${definition.crisis} spread after ${hero.name}’s death.` } :
+      world.stage === 1 ? united ? { type: 'negotiated_alliance', summary: arc.accord } :
+        { type: 'faction_split', summary: rival.alive ? arc.rupture :
+          `The ${definition.faction} fails to agree on a response to the ${definition.crisis}.` } :
+        stableAccord ? { type: 'crisis_averted', summary: arc.resolution } :
+          { type: 'crisis', summary: arc.fallout };
+    if (world.stage === 2 && stableAccord) hero.goal = 'maintain the settlement accord';
+    if (world.stage === 2 && !stableAccord && rival.alive) rival.goal = 'coordinate local recovery';
+    world.stage++;
+    world.lastEvent = event(state, timeline, definition.id, outcome.type, {
+      story: definition.title,
+      crisis: definition.crisis,
+      actor: hero.alive ? hero.id : rival.alive ? rival.id : null,
+      summary: outcome.summary,
+    }, [world.lastEvent, hero.lastCause].filter(cause => cause !== undefined));
+  }
+}

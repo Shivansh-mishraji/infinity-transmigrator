@@ -1,0 +1,14 @@
+# Architecture
+
+- `content/worlds` defines realm metadata, settlement terrain and movement constraints.
+- `packages/simulation` owns typed commands, state, timeline events and integer-day progression. It uses a keyed training draw and stable chronological dispatch across timelines. It has no DOM, storage, or rendering dependencies.
+- `packages/persistence` validates v3 state and migrates v1 and v2 saves, hashes the portable envelope and commits live and previous snapshots in one IndexedDB transaction. An optimistic revision prevents stale tabs from overwriting one another.
+- `apps/game` renders the current region and history, translates input into commands, and updates the displayed state after the save transaction commits. The browser shell uses Canvas 2D and responsive HTML.
+- Vite builds a static browser bundle. Node and Chromium verification use the same TypeScript simulation entry point as the game.
+
+Forks copy existing timeline state and retain historical event IDs. Simulation currently runs on the main thread when a command advances time, with one update per scheduled boundary. Copy-on-write storage, worker execution, simulation level-of-detail, immutable authored baselines and historical forking remain required.
+
+- `packages/souls` derives body traits and realm vessel eligibility from stable inputs. The simulation schedules physical deaths alongside the timeline clock and records links from the life ledger to historical events.
+- `content/worlds/lives.ts` defines fictional origins and compatible vessels. `content/worlds/stories.ts` supplies one original conflict per realm with dates, trust thresholds and authored outcomes. Final resolutions re-evaluate actor survival, accord history and current trust.
+
+- `packages/ai` scores work, training and recovery against provision costs, fatigue, authored settlement outcomes and seeded personality. Each timeline owns its NPC activity state. Dialogue reads the active timeline’s intervention history.

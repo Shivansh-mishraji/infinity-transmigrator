@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test';
+
+test('walk, alter local history, and resume the correct timeline after reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  await expect(page.getByRole('button', { name: 'Offer aid' })).toBeEnabled();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#location')).toContainText('9, 5');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#location')).toContainText('9, 5');
+  await page.getByRole('button', { name: 'Fork' }).click();
+  await expect(page.locator('#branch')).toHaveValue('t1');
+  await page.getByRole('button', { name: 'Offer aid' }).click();
+  await expect(page.locator('#history')).toContainText('help');
+  await page.getByRole('button', { name: 'Talk', exact: true }).click();
+  await expect(page.locator('#dialogue')).toContainText('I remember your help');
+  for (let day = 90; day <= 270; day += 90) {
+    await page.getByRole('button', { name: 'Wait 90 days' }).click();
+    await expect(page.locator('#status')).toContainText(`Day ${day}`);
+  }
+  await expect(page.locator('#history')).toContainText('crisis averted');
+  await page.reload();
+  await expect(page.locator('#branch')).toHaveValue('t1');
+  await expect(page.locator('#status')).toContainText('Day 270');
+  await page.locator('#branch').selectOption('root');
+  await page.getByRole('button', { name: 'Enter', exact: true }).click();
+  await expect(page.locator('#branch')).toHaveValue('root');
+  await expect(page.locator('#history')).toContainText('crisis');
+  await expect(page.locator('#history')).not.toContainText('crisis averted');
+});
+
+test('a v0.1 browser save migrates on mobile and direction buttons work', async ({ page }) => {
+  const { create, command } = await import('../../packages/simulation/index.ts');
+  const { bodies, ...previous } = command(create(), { type: 'train', days: 30 });
+  const legacy = { ...previous, version: 1 };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(payload => {
+    if (!localStorage.getItem('infinity-production-v1')) localStorage.setItem('infinity-production-v1', payload);
+  }, JSON.stringify(legacy));
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('Imported the previous browser save');
+  await expect(page.locator('#status')).toContainText('Soul XP 30');
+  await page.getByRole('button', { name: 'Walk east' }).click();
+  await expect(page.locator('#location')).toContainText('10, 6');
+  await page.reload();
+  await expect(page.locator('#location')).toContainText('10, 6');
+});
+
+test('a former life continues aging and newborn reincarnation survives reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  await page.getByRole('button', { name: 'Train 30 days' }).click();
+  await expect(page.locator('#status')).toContainText('Soul XP 30');
+  await page.getByLabel('Destination').selectOption('modern');
+  await page.getByRole('button', { name: 'Transmigrate' }).click();
+  await expect(page.locator('#body')).toContainText('Cinder Quay');
+  await page.getByText('Previous lives', { exact: true }).click();
+  await expect(page.locator('#lives')).toContainText('former body lives on');
+  for (let year = 1; year <= 8; year++) {
+    await page.getByRole('button', { name: 'Wait 10 years' }).click();
+    await expect(page.locator('#status')).toContainText(`Day ${30 + year * 3650} ·`);
+  }
+  await expect(page.locator('#body')).toContainText('Disembodied soul');
+  await expect(page.locator('#lives')).toContainText('Died on day');
+  await page.getByLabel('Destination').selectOption('divine');
+  await page.getByRole('button', { name: 'Reincarnate' }).click();
+  await expect(page.locator('#body')).toContainText('The Equinox Court · Age 0');
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('Life 3 · Soul XP 30');
+  await expect(page.getByRole('button', { name: 'Walk east' })).toBeDisabled();
+});
+
+test('local resident occupations and activities update and survive reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('New journey');
+  await page.getByText('Local residents', { exact: true }).click();
+  await expect(page.locator('#residents')).toContainText('Kael Ashford · Archive keeper');
+  await expect(page.locator('#residents')).toContainText('Between activities');
+  await page.getByRole('button', { name: 'Wait 90 days' }).click();
+  await expect(page.locator('#status')).toContainText('Day 90 ·');
+  await expect(page.locator('#residents')).not.toContainText('Between activities');
+  const saved = await page.locator('#residents').textContent();
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('Day 90 ·');
+  await expect.poll(() => page.locator('#residents').textContent()).toBe(saved);
+});
