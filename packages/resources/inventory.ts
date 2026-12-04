@@ -204,7 +204,7 @@ export function inventoryHistory(events: readonly GameEvent[], realm: string, li
     }
     if(event.type==='equipment_inheritance'){
       const {life,npc,tool}=event.data;const estate=life?estates.get(life):undefined;
-      if(!life||!npc||!tool||!estate||estate.beneficiary!==npc||estate.day!==event.day||dead.has(npc)||event.parents.length!==2||!event.parents.includes(estate.id)||!event.parents.includes(tool))throw new Error('Invalid inheritance receipt');
+      if(!life||!npc||!tool||!estate||!estate.beneficiary||estate.beneficiary!==npc||estate.day!==event.day||dead.has(npc)||event.parents.length!==2||!event.parents.includes(estate.id)||!event.parents.includes(tool))throw new Error('Invalid inheritance receipt');
       inheritEquipment(inventory,life,tool,estate.beneficiary);continue;
     }
     if(event.type==='market_event'&&event.data.marketAction!=='wage'){

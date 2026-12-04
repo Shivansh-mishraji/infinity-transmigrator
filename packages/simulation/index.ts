@@ -79,7 +79,7 @@ export function command(input: GameState, c: Command): GameState {
  case "will":{
   if(s.world!=='arcane'||distance(w.position??spawn,facility)!==0)fail('Record the will at the village warehouse');
   if(c.npc!==undefined&&((c.npc!=='arcane:hero'&&c.npc!=='arcane:rival')||!w.npcs.some(n=>n.id===c.npc&&n.alive)))fail('Choose an available beneficiary');
-  event(s,b,s.world,'equipment_will',{life:body.number,npc:c.npc,x:facility.x,y:facility.y,summary:c.npc?'Recorded an equipment beneficiary.':'Revoked the equipment will.'});break;
+  event(s,b,s.world,'equipment_will',{life:body.number,...(c.npc?{npc:c.npc}:{}),x:facility.x,y:facility.y,summary:c.npc?'Recorded an equipment beneficiary.':'Revoked the equipment will.'});break;
  }
  case "trade":{
   if(s.world!=='arcane'||!w.inventory||distance(w.position??spawn,facility)!==0)fail('Visit the Vesper cooperative at the warehouse');

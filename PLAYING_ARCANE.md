@@ -17,3 +17,5 @@ After collecting the brass seal, follow Alderwake's east trail to 15, 6. Enter t
 ## Settlement economy and presentation
 
 Work at the Vesper fields for rations and up to four crowns per shift from the finite cooperative treasury. Return to the warehouse (9, 6), select timber, stone or brace, and buy or sell one unit at a time. Wallet, price, stock and purse are displayed. Coins and goods belong to the physical life and remain timeline-local. The floor rune marked ! discharges once before the witness mechanism is activated; avoid it or absorb it with an active Vesper Ward. Create a named character with a world seed in a selected save slot. Settings allow optional original local synthesized audio, separate music/effects volumes and reduced movement animation. Existing saves remain compatible.
+
+The Witness Ledger teaches Mending Light, which heals five health after two fixed steps and costs three mana. In the village warehouse, open Equipment inheritance to record or revoke a will naming a living resident. On death, a named surviving recipient obtains eligible equipment, otherwise it stays in an unclaimed estate. Reincarnation does not restore that gear.

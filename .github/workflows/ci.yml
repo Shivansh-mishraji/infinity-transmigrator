@@ -39,6 +39,7 @@ jobs:
           cp OFFLINE_VERIFICATION.md TEST_REPORT.md PLAYING_ARCANE.md checkpoint/
           find test-results -name offline-gameplay.png -exec cp {} checkpoint/ \;
           find test-results -path '*offline-journeys*' -name archive-gameplay.png -exec cp {} checkpoint/ \;
+          find test-results -path '*offline-journeys*' -name archive-boss.png -exec cp {} checkpoint/ \;
           git rev-parse HEAD > checkpoint/COMMIT.txt
           (cd checkpoint && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4

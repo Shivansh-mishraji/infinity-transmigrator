@@ -85,3 +85,7 @@ The prior equipment checkpoint 46e36460 passed hosted Node 22/24, 58 Node tests 
 ## Verified Archive checkpoint
 
 Commit `05806b1d5dac04057dab3dcbe0be31dca7f3b1fd`, hosted run 47266484760: 61 Node tests, 29 Chromium cases, Node 22/24 typecheck and production build passed. The first attempt exposed an equal-distance target in the Ember test; the corrected test explicitly targets the wisp and verifies a line-of-sight miss. Archive full browser journey and offline variant passed. Artifact checksums, all 81 source files and seven asset hashes independently matched. Added market, character creation, hazard and mobile audio/motion control tests; new candidate results pending.
+
+## Verified economy and visual checkpoint
+
+778233292a4d268489b8ed68bf0a1aea4a3dcefd, run 47267426376: 64 Node and 33 Chromium cases passed, including named character creation, work, trade, mobile settings controls and prior offline adventure. Artifacts and checksums passed; source ZIP independently matched 84 Git files and all seven assets. v16 beneficiary, Mending Light and actual boss combat scenarios are pending verification.

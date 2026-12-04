@@ -340,3 +340,71 @@ test('mobile HUD and optional audio and motion controls remain usable',async({pa
  await page.getByLabel('Enable local audio').uncheck();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('fight the Archivist with a learned bolt, weapon, and recovered healing magic',async({page},info)=>{
+ test.setTimeout(90000);
+ const {create,command}=await import('../../packages/simulation/index.ts');
+ let s=create();
+ const act=(action: 'enter'|'leave'|'attack'|'guard'|'tick'|'loot'|'report'|'learn'|'rest')=>{s=command(s,{type:'woodland',action});};
+ const arc=(action:'enter'|'read'|'unseal'|'study'|'attune')=>{s=command(s,{type:'archive',action});};
+ const walk=(direction:'north'|'south'|'east'|'west',n=1)=>{for(let i=0;i<n;i++)s=command(s,{type:'move',direction});};
+ s=command(s,{type:'train',days:60});
+ walk('west');s=command(s,{type:'resource',operation:'gather',item:'timber'});walk('east');
+ s=command(s,{type:'tool',operation:'make',kind:'club'});
+ const id=Object.keys(s.branches.root.worlds.arcane.inventory!.tools!)[0];
+ s=command(s,{type:'tool',operation:'equip',id});
+ walk('north');walk('east',6);walk('south');act('enter');walk('east',3);
+ for(let i=0;i<4;i++)act('tick');
+ for(let i=0;i<60&&s.branches.root.worlds.arcane.woodland!.enemy.health;i++) {act('attack');act('tick');}
+ expect(s.branches.root.worlds.arcane.woodland!.enemy.health).toBe(0);
+ act('loot');walk('west',3);act('leave');walk('north');walk('west',6);act('report');act('learn');
+ walk('south');if(s.branches.root.worlds.arcane.woodland!.fighters[1].health<20)act('rest');
+ walk('north');walk('east',6);walk('south');act('enter');walk('east',12);arc('enter');
+ walk('north',2);arc('read');walk('south',2);walk('east',3);arc('unseal');
+ walk('east',2);walk('north',3);arc('study');walk('east',2);walk('south');arc('attune');
+ walk('north');walk('east',5);walk('north');
+ await page.addInitScript(payload=>{if(!localStorage.getItem('infinity-production-v1'))localStorage.setItem('infinity-production-v1',payload);},JSON.stringify(s));
+ await page.goto('/');
+ await expect(page.locator('#realm')).toContainText('Forgotten Archive');
+ await expect(page.locator('#archive-hud')).toContainText('Hollow Archivist 18/18');
+ await expect.poll(async()=>Number(await page.locator('#health-bar').getAttribute('value'))).toBeLessThan(20);
+ await page.screenshot({path:info.outputPath('archive-boss.png'),fullPage:true});
+ await page.getByRole('button',{name:'Cast Ember Bolt'}).click();
+ await expect(page.locator('#archive-hud')).toContainText('Hollow Archivist 12/18');
+ await page.getByRole('button',{name:'Walk south'}).click();
+ await expect(page.locator('#location')).toContainText('Position 14, 3');
+ for(const hp of [5,0]){
+  await page.getByRole('button',{name:'Archive attack'}).click();
+  await expect(page.locator('#archive-hud')).toContainText('Hollow Archivist '+hp+'/18');
+ }
+ const step=async(dir:string,x:number,y:number)=>{await page.getByRole('button',{name:'Walk '+dir}).click();await expect(page.locator('#location')).toContainText('Position '+x+', '+y);};
+ await step('east',15,3);for(let y=4;y<=7;y++)await step('south',15,y);
+ await page.getByRole('button',{name:'Recover Witness Ledger'}).click();
+ const injured=Number(await page.locator('#health-bar').getAttribute('value'));
+ expect(injured).toBeLessThan(20);
+ await page.getByRole('button',{name:'Archive Mending Light'}).click();
+ await expect.poll(async()=>Number(await page.locator('#health-bar').getAttribute('value'))).toBe(Math.min(20,injured+5));
+ await expect(page.locator('#archive-hud')).toContainText('Mana 2/8');
+ await page.reload();await expect(page.locator('#quest-journal')).toContainText('Return to the village pool');
+ await expect(page.locator('#archive-hud')).toContainText('Hollow Archivist 0/18');
+});
+
+test('record equipment beneficiary and observe one transfer after death',async({page})=>{
+ test.setTimeout(90000);await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
+ await page.getByRole('button',{name:'Walk west'}).click();await page.getByRole('button',{name:'Gather',exact:true}).click();
+ await expect(page.locator('#item-info')).toContainText('Pack 1');await page.getByRole('button',{name:'Walk east'}).click();
+ await page.locator('#equipment-recipe').selectOption('club');await page.getByRole('button',{name:'Make wooden club'}).click();
+ await expect(page.locator('#tool-status')).toContainText('Condition 5 / 5');
+ await page.getByText('Equipment inheritance',{exact:true}).click();await page.locator('#will-hero').click();
+ await expect(page.locator('#estate-status')).toContainText('Equipment will: Kael Ashford');
+ for(let i=0;i<9;i++){
+  if(await page.getByRole('button',{name:'Reincarnate'}).isEnabled())break;
+  await page.getByRole('button',{name:'Wait 10 years'}).click();
+  await expect(page.locator('#status')).toContainText('Day '+(2+(i+1)*3650));
+ }
+ await expect(page.locator('#estate-status')).toContainText('Wooden club → Kael Ashford');
+ await page.getByRole('button',{name:'Reincarnate'}).click();
+ await expect(page.locator('#status')).toContainText('Life 2');
+ await expect(page.locator('#tool-selection').locator('option')).toHaveCount(0);
+ await page.reload();await expect(page.locator('#estate-status')).toContainText('Wooden club → Kael Ashford');
+});

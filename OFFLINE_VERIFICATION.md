@@ -10,3 +10,5 @@ Archive candidate extends the existing online/offline browser journey to include
 ## Archive checkpoint evidence
 
 Hosted run 47266484760 passed all 29 browser cases at 05806b1d, including the entire new Archive journey in the offline project. The real offline Archive screenshot and build/source/history artifacts passed SHA-256 checks. New economy and character creation browser tests are included in both projects; awaiting new hosted verification. Browser storage can still be evicted; native packaging remains open.
+
+Run 47267426376 verified 33 browser cases, including online/offline character creation and trading and mobile controls, on the bundled pixel/audio presentation build. No external inference or runtime asset dependency added. The v16 candidate extends the offline project with combat guardian defeat, learned healing and beneficiary transfer; results pending.

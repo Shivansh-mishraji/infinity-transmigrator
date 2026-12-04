@@ -5,6 +5,7 @@ import {exportSave,importSave,importLegacy} from '../packages/persistence/index.
 import {initialArchive,archiveWalkable,stepArchive,castEmber,beginArchiveAttack} from '../packages/combat/archive.ts';
 import {basicGear,equipment} from '../packages/combat/equipment.ts';
 import {initialFighter} from '../packages/combat/woodland.ts';
+import {castMending} from '../packages/combat/magic.ts';
 const act=(s,action)=>command(s,{type:'archive',action});
 const woods=(s,action)=>command(s,{type:'woodland',action});
 const w=s=>s.branches[s.active].worlds.arcane;
@@ -39,7 +40,7 @@ test('archive seal, mechanisms, unique ledger, alternate decisions and migration
  s=open(s);assert.ok(s.soul.emberLesson);assert.equal(archiveWalkable(a(s),10,2),true);
  const saved=await importSave(await exportSave(s));assert.deepEqual(saved,s);
  const forged=structuredClone(s);a(forged).secret=true;assert.throws(()=>importLegacy(JSON.stringify(forged)),/archive adventure history/);
- s=resolve(s);assert.ok(a(s).pacified);assert.equal(a(s).treasure,1);assert.throws(()=>act(s,'claim'),/Resolve/);
+ s=resolve(s);assert.ok(s.soul.mendingLesson);assert.ok(a(s).pacified);assert.equal(a(s).treasure,1);assert.throws(()=>act(s,'claim'),/Resolve/);
  s=returnVillage(s);const original=s;const fork=command(s,{type:'fork'});const revealed=act(fork,'reveal');
  assert.equal(a(revealed).outcome,'reveal');assert.equal(w(revealed).npcs[0].trust,w(original).npcs[0].trust+25);
  const root=command(revealed,{type:'switch',id:'root'});const privateChoice=act(root,'private');
@@ -47,6 +48,7 @@ test('archive seal, mechanisms, unique ledger, alternate decisions and migration
  assert.equal(privateChoice.branches[fork.active].worlds.arcane.archive.outcome,'reveal');
  const publicChoice=act(original,'institution');assert.equal(w(publicChoice).npcs[1].trust,w(original).npcs[1].trust+25);
  assert.deepEqual(await importSave(await exportSave(privateChoice)),privateChoice);
+ const legacy=structuredClone(privateChoice);legacy.version=15;delete legacy.soul.mendingLesson;assert.deepEqual(importLegacy(JSON.stringify(legacy)),privateChoice);
  const old=create();old.version=13;assert.deepEqual(importLegacy(JSON.stringify(old)),create());
 });
 test('archive sentinel and wisp have distinct range and Ember Bolt spends mana and can miss',()=>{
@@ -78,4 +80,14 @@ test('unstable rune is a one-time environmental hazard and is disabled by the wi
  s=move(s,'east',4);assert.equal(a(s).trapSprung,true);assert.equal(w(s).woodland.fighters[1].health,health-3);
  s=move(move(s,'west'),'east');assert.equal(w(s).woodland.fighters[1].health,health-3);
  assert.deepEqual(await importSave(await exportSave(s)),s);
+});
+
+test('Mending Light requires the learned technique, consumes body mana and heals after two steps',()=>{
+ const d=initialArchive(),p=initialFighter();p.health=9;
+ assert.equal(castMending(p.magic,p.health,false,10),false);
+ assert.equal(castMending(p.magic,p.health,true,0),false);
+ assert.equal(castMending(p.magic,p.health,true,10),true);
+ assert.equal(p.magic.mana,5);assert.equal(castMending(p.magic,p.health,true,10),false);
+ stepArchive(d,p,10,basicGear);assert.equal(p.health,9);
+ stepArchive(d,p,10,basicGear);assert.equal(p.health,14);
 });
