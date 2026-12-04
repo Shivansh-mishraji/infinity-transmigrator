@@ -1,3 +1,4 @@
+import {type Aim} from '../../packages/combat/projectile.ts';
 import {audioScene,feedback} from './audio.ts';
 import {initialMarket,prices,wallet,stockLimit} from '../../packages/resources/market.ts';
 import {archiveGate,archiveEntrance,sealDoor,inscription,library,rune,secret,discovery,archiveRoom,archiveStory,enemies,enemyIds,livingEnemy,target,near,same,ember} from '../../packages/combat/archive.ts';
@@ -100,6 +101,9 @@ function renderInventory() {
   element('market-price').textContent=`${items[item].name} · Stock ${market.stock[item]} · Buy ${prices[item].buy} / Sell ${prices[item].sell} crowns`;
   element<HTMLButtonElement>('market-buy').disabled=!atBench||!embodiedAdult(state)||market.stock[item]===0||wallet(market,state.soul.life)<prices[item].buy||carriedMass+items[item].massGrams>packLimitGrams;
   element<HTMLButtonElement>('market-sell').disabled=!atBench||!embodiedAdult(state)||pack[item]===0||market.merchant<prices[item].sell||market.stock[item]>=stockLimit;
+  const arrows=inventory.arrows?.[state.soul.life]??0;
+  element('arrow-count').textContent='Quiver: '+arrows+'/24 arrows (four per timber and stone)';
+  element<HTMLButtonElement>('make-arrows').disabled=!atBench||!embodiedAdult(state)||pack.timber<1||pack.stone<1||arrows>20;
   const previous=toolSelection.value;
   const owned=Object.entries(inventory.tools??{}).filter(([,t])=>t.life===state.soul.life&&(t.custody==='pack'||t.custody==='locker'));
   toolSelection.replaceChildren(...owned.map(([id,t])=>new Option(`${definitionOf(t).name} ${id} · ${t.durability}/${definitionOf(t).maxDurability} · ${t.custody}`,id)));
@@ -182,6 +186,11 @@ function render() {
   renderVessel();
   element('settlement-inventory').hidden = inWoods;
   const loadout=combatEquipment(instance.inventory,body.number);
+  const bow=loadout.main?.[1].kind==='bow';
+  const arrows=instance.inventory?.arrows?.[body.number]??0;
+  element('archery').hidden=!inWoods||!bow;
+  element('archery-status').textContent='Arrows '+arrows+' · '+(fighter?.projectile?(fighter.projectile.windup?'Drawing bow…':'Arrow in flight'):'Select a direction and shoot');
+  element<HTMLButtonElement>('shoot').disabled=!adult||!inWoods||!bow||!arrows||!fighter||Boolean(fighter.projectile||fighter.swing||fighter.guard||fighter.cooldown||archive?.cast)||fighter.stamina<attackCost(loadout.gear);
   const combatStatus = element('encounter-status');
   combatStatus.hidden = !inWoods||inArchive;
   if (inWoods && !inArchive && woods && fighter) {
@@ -195,7 +204,7 @@ function render() {
   gate.disabled = !adult || distance(position, villageGate) !== 0;
   const actions = {
     leave: inWoods && distance(position, woodlandGate) === 0,
-    attack: inWoods && Boolean(woods?.enemy.health) && !fighter?.swing && !fighter?.cooldown && (fighter?.stamina ?? 0) >= attackCost(loadout.gear),
+    attack: inWoods && !bow && Boolean(woods?.enemy.health) && !fighter?.swing && !fighter?.cooldown && (fighter?.stamina ?? 0) >= attackCost(loadout.gear),
     ward: inWoods && Boolean(state.soul.wardLesson && fighter?.magic &&
       fighter.magic.mana >= 4 && !fighter.magic.recovery && !fighter.magic.remaining && !fighter.magic.preparing),
     mending:inWoods&&Boolean(state.soul.mendingLesson&&body.strength>=5&&fighter&&fighter.health<20&&fighter.magic&&fighter.magic.mana>=3&&!fighter.magic.recovery),
@@ -232,7 +241,7 @@ function render() {
    study:inArchive&&Boolean(a?.sealed&&!a.document&&near(position,library)),
    attune:inArchive&&Boolean(a?.document&&!a.rune&&near(position,rune)),
    find:inArchive&&Boolean(a?.document&&!a.secret&&near(position,secret)),
-   attack:inArchive&&Boolean(a&&fighter&&!fighter.swing&&!fighter.cooldown&&!a.cast&&fighter.stamina>=attackCost(loadout.gear)&&target(a,loadout.gear.weapon.reach)),
+   attack:inArchive&&!bow&&Boolean(a&&fighter&&!fighter.swing&&!fighter.cooldown&&!a.cast&&fighter.stamina>=attackCost(loadout.gear)&&target(a,loadout.gear.weapon.reach)),
    guard:inArchive&&Boolean(fighter&&!fighter.guard&&!fighter.swing&&fighter.stamina>=2),
    ward:inArchive&&Boolean(state.soul.wardLesson&&fighter?.magic&&fighter.magic.mana>=4&&!fighter.magic.recovery&&!fighter.magic.remaining&&!fighter.magic.preparing),
    ember:inArchive&&Boolean(a&&state.soul.emberLesson&&body.strength>=5&&fighter?.magic&&fighter.magic.mana>=ember.cost&&!fighter.magic.recovery&&!fighter.swing&&!a.cast&&target(a,ember.reach)),
@@ -427,7 +436,8 @@ function run(action: Command) {
       await persist(next);
       if(before&&after&&after.health<before.health)feedback('hurt');
       if(action.type==='move')feedback('step');
-      else if(action.type==='resource'||action.type==='tool'||action.type==='farm'||action.type==='trade')feedback('work');
+      else if(action.type==='shoot')feedback('attack');
+      else if(action.type==='arrows'||action.type==='resource'||action.type==='tool'||action.type==='farm'||action.type==='trade')feedback('work');
       else if(action.type==='archive'||action.type==='woodland'){
         if(action.action==='attack')feedback('attack');
         else if(action.action==='guard')feedback('guard');
@@ -478,6 +488,8 @@ for (const operation of toolActions) {
     type: 'tool', operation: operation as ToolOperation, id: operation === 'make' ? undefined : toolSelection.value,...(operation==='make'?{kind:recipeSelection.value as Kind}:{}),
   });
 }
+element('make-arrows').onclick=()=>run({type:'arrows'});
+element('shoot').onclick=()=>run({type:'shoot',aim:element<HTMLSelectElement>('aim').value as Aim});
 inventoryItem.onchange = renderInventory;
 element('will-hero').onclick=()=>run({type:'will',npc:'arcane:hero'});
 element('will-rival').onclick=()=>run({type:'will',npc:'arcane:rival'});

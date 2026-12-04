@@ -31,6 +31,7 @@
       <button data-direction="south" aria-label="Walk south">↓</button>
       <button data-direction="east" aria-label="Walk east">→</button>
     </div>
+    <section id="archery" hidden class="controls" aria-label="Archery"><p id="archery-status"></p><label>Aim <select id="aim"><option value="north">North ↑</option><option value="east" selected>East →</option><option value="south">South ↓</option><option value="west">West ←</option></select></label><button id="shoot">Shoot arrow</button></section>
     <section class="controls" aria-label="Alderwake Wood">
       <p id="encounter-status" role="status" hidden></p>
       <button id="woods-enter">Enter Alderwake Wood</button>
@@ -108,7 +109,7 @@
         <label>Recipe <select id="equipment-recipe"></select></label>
         <p id="equipment-recipe-info"></p>
         <label>Owned equipment <select id="tool-selection"></select></label>
-        <p id="tool-status"></p>
+        <p id="tool-status"></p><p id="arrow-count"></p><button id="make-arrows">Craft four arrows</button>
         <div class="controls">
           <button id="tool-make">Make drawknife</button>
           <button id="tool-equip">Equip drawknife</button>

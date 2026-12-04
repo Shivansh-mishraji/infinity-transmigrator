@@ -1,3 +1,4 @@
+import {fly} from './projectile.ts';
 import {z} from 'zod';
 import {distance,type Fighter,startGuard,startSwing} from './woodland.ts';
 import {type Gear} from './equipment.ts';
@@ -78,7 +79,7 @@ export function archiveRoom(p:{x:number;y:number}){
 export const ember={name:'Ember Bolt',cost:3,windup:2,cooldown:8,reach:4,damage:6} as const;
 export function castEmber(a:Archive,p:Fighter,learned:boolean,strength:number){
  const t=target(a,ember.reach);
- if(!learned||strength<5||!t||!p.magic||p.magic.mana<ember.cost||p.magic.recovery||p.swing||a.cast)return false;
+ if(!learned||strength<5||!t||!p.magic||p.magic.mana<ember.cost||p.magic.recovery||p.swing||p.projectile||a.cast)return false;
  p.magic.mana-=ember.cost;p.magic.recovery=ember.cooldown;a.cast={target:t,steps:ember.windup};return true;
 }
 export function beginArchiveAttack(a:Archive,p:Fighter,g:Gear){
@@ -98,6 +99,9 @@ export function stepArchive(a:Archive,p:Fighter,strength:number,g:Gear){
  const warded=p.magic?tickMagic(p.magic):false;
  if(mending)p.health=Math.min(20,p.health+5);
  if(p.cooldown)p.cooldown--;
+ if(p.projectile&&!fly(p.projectile,(x,y)=>archiveWalkable(a,x,y),(x,y,damage)=>{
+  const id=enemyIds.find(id=>livingEnemy(a,id)&&same(a.enemies[id],{x,y}));if(!id)return false;hit(id,damage);return true;
+ }))delete p.projectile;
  if(p.swing&&--p.swing===0){
   p.cooldown=g.weapon.recovery;
   const id=target(a,g.weapon.reach);

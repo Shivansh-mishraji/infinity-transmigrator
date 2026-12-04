@@ -21,7 +21,7 @@ export const itemId = z.enum(['timber', 'stone', 'brace']);
 export type Item = z.infer<typeof itemId>;
 const stack = z.record(itemId, count);
 export const toolDefinition=equipment.drawknife;
-export const equipmentKind=z.enum(['drawknife','club','sword','spear','shield','armor']);
+export const equipmentKind=z.enum(['drawknife','club','sword','spear','shield','armor','bow']);
 export const toolOperation = z.enum(['make', 'equip', 'store', 'retrieve', 'repair']);
 export type ToolOperation = z.infer<typeof toolOperation>;
 const tools = z.record(z.string().regex(/^e[1-9]\d*$/), z.object({
@@ -32,7 +32,7 @@ export const inventorySchema = z.object({
   timber: count.max(12), stone: count.max(10),
   packs: z.record(z.string().regex(/^[1-9]\d*$/), stack),
   lockers: z.record(z.string().regex(/^[1-9]\d*$/), stack),
-  tools: tools.optional(),
+  tools: tools.optional(), arrows:z.record(z.string().regex(/^[1-9]\d*$/),count.max(24)).optional(),
 });
 export type Inventory = z.infer<typeof inventorySchema>;
 export const initialInventory = (): Inventory => ({ timber: 12, stone: 10, packs: {}, lockers: {}, tools: {} });
@@ -49,7 +49,7 @@ export function mass(balance: Inventory['packs'][string]) {
 type Equipment=NonNullable<Inventory['tools']>[string];
 export const definitionOf=(tool:Equipment)=>equipment[tool.kind??'drawknife'];
 export function toolMass(inventory:Inventory,life:number){
- return Object.values(inventory.tools??{}).filter(t=>t.life===life&&t.custody==='pack').reduce((sum,t)=>sum+definitionOf(t).massGrams,0);
+ return Object.values(inventory.tools??{}).filter(t=>t.life===life&&t.custody==='pack').reduce((sum,t)=>sum+definitionOf(t).massGrams,0)+(inventory.arrows?.[life]??0)*100;
 }
 export function activeEquipment(inventory:Inventory,life:number,slot:Slot){
  return Object.entries(inventory.tools??{}).find(([,t])=>t.life===life&&t.custody==='pack'&&t.equipped&&t.durability>0&&definitionOf(t).slot===slot);
@@ -103,6 +103,16 @@ export function holdEstate(inventory:Inventory,life:number){
 export function inheritEquipment(inventory:Inventory,life:number,id:string,beneficiary:'arcane:hero'|'arcane:rival'){
  const t=inventory.tools?.[id];if(!t||t.life!==life||t.custody!=='estate'||t.beneficiary)throw new Error('Invalid or already transferred estate item');
  t.custody='beneficiary';t.equipped=false;t.beneficiary=beneficiary;
+}
+
+export function makeArrows(i:Inventory,life:number){
+ const pack=i.packs[life];const n=i.arrows?.[life]??0;
+ if(!pack||pack.timber<1||pack.stone<1||n>20)throw new Error('Four arrows require timber, stone and quiver space');
+ pack.timber--;pack.stone--; (i.arrows??={})[life]=n+4;
+}
+export function spendArrow(i:Inventory,life:number,id:string){
+ const t=i.tools?.[id];if(t?.kind!=='bow'||!i.arrows?.[life])throw new Error('Equip a usable bow and craft arrows');
+ wearEquipment(i,life,id);i.arrows[life]--;
 }
 
 type Balance = { quantity: number; capacity: number };
@@ -211,6 +221,18 @@ export function inventoryHistory(events: readonly GameEvent[], realm: string, li
       const {life,item,marketAction}=event.data;
       if(realm!=='arcane'||!life||lifeRealms.get(life)!==realm||!item||(marketAction!=='buy'&&marketAction!=='sell'))throw new Error('Invalid trade receipt');
       tradePack(inventory,life,marketAction,item);continue;
+    }
+    if(event.type==='arrow_craft'||event.type==='arrow_shot'){
+      const {life,tool,x,y}=event.data;
+      if(realm!=='arcane'||!life||lifeRealms.get(life)!==realm||deadBodies.has(life))throw new Error('Invalid arrow owner');
+      if(event.type==='arrow_craft'){
+       if(x!==facility.x||y!==facility.y||event.parents.length)throw new Error('Invalid arrow crafting site');
+       makeArrows(inventory,life);
+      }else{
+       if(!tool||event.parents.length!==1||event.parents[0]!==tool)throw new Error('Invalid arrow shot receipt');
+       spendArrow(inventory,life,tool);
+      }
+      continue;
     }
     if(event.type==='equipment_wear'){
       const {life,tool}=event.data;

@@ -102,6 +102,7 @@ export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,posit
    const sx=deposits.stone.x*tile,sy=deposits.stone.y*tile;rect(sx+5,sy+15,12,13,'#84918f');rect(sx+14,sy+8,13,20,'#687d7c');rect(sx+17,sy+9,7,5,'#b6c6b8');
    const fx=farm.x*tile,fy=farm.y*tile;rect(fx+2,fy+2,28,28,'#69553a');for(let i=0;i<3;i++){rect(fx+6+i*9,fy+5,2,22,'#d6b967');rect(fx+3+i*9,fy+8,8,5,'#c8a557');rect(fx+3+i*9,fy+19,8,4,'#b78d4b');}
   }
+  if(fighter?.projectile&&!fighter.projectile.windup){const p=fighter.projectile;rect(p.x*tile+10,p.y*tile+14,12,3,'#efd8a2');}
   if(hostPresent&&!woods&&!archive)sprite(meeting,'person',{...personPalette,c:'#ad8a5c',h:'#85887e'});
   if(adult){
    const p=moving&&old?{x:old.x+(position.x-old.x)*t,y:old.y+(position.y-old.y)*t}:position;

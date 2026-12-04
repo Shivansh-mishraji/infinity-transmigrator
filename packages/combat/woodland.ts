@@ -1,3 +1,4 @@
+import {projectileSchema,fly} from './projectile.ts';
 import { freshMagic, magicSchema, tickMagic, wardDefinition } from './magic.ts';
 import { z } from 'zod';
 import { attackCost,basicGear,equipment,type Gear } from './equipment.ts';
@@ -22,7 +23,7 @@ export const enemyName = 'Bramble husk';
 const count = z.number().int().nonnegative();
 const point = z.object({ x: count, y: count });
 const fighter = z.object({
-  magic: magicSchema.optional(), balm: count.max(3), health: count.max(20), stamina: count.max(10), swing: count.max(2), cooldown: count.max(4), guard: count.max(3),
+  projectile:projectileSchema.optional(),magic: magicSchema.optional(), balm: count.max(3), health: count.max(20), stamina: count.max(10), swing: count.max(2), cooldown: count.max(4), guard: count.max(3),
 });
 export const woodlandSchema = z.object({
   visitor: z.number().int().positive().optional(),
@@ -44,7 +45,7 @@ export const woodlandWalkable = (x: number, y: number) => woodlandTerrain[y]?.[x
 
 export function startSwing(player: Fighter,gear:Gear=basicGear) {
   const cost=attackCost(gear);
-  if (player.swing || player.cooldown || player.stamina < cost) return false;
+  if (gear.weapon.ranged||player.projectile||player.swing || player.cooldown || player.stamina < cost) return false;
   player.stamina -= cost;
   player.swing = gear.weapon.windup;
   return true;
@@ -69,6 +70,9 @@ export function stepWoodland(woods: Woodland, player: Fighter, strength: number,
   const warded = player.magic ? tickMagic(player.magic) : false;
   if(mending)player.health=Math.min(20,player.health+5);
   if (player.cooldown) player.cooldown--;
+  if(player.projectile&&!fly(player.projectile,woodlandWalkable,(x,y,damage)=>{
+    if(enemy.health>0&&enemy.x===x&&enemy.y===y){enemy.health=Math.max(0,enemy.health-damage);return true;}return false;
+  }))delete player.projectile;
   if (player.swing && --player.swing === 0) {
     player.cooldown=gear.weapon.recovery;
     const clear=gap===1||(gap===2&&gear.weapon.reach===2&&(woods.position.x===enemy.x||woods.position.y===enemy.y)&&woodlandWalkable((woods.position.x+enemy.x)/2,(woods.position.y+enemy.y)/2));
