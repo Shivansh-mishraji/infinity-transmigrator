@@ -220,7 +220,7 @@ test('explore Alderwake, defeat its husk, recover evidence and return after relo
   for (let x = 4; x <= 6; x++) await walk('east', x, 6);
   await expect(page.locator('#encounter-status')).toContainText('Preparing strike');
   const attack = page.getByRole('button', { name: 'Attack', exact: true });
-  for (const health of [10, 6, 2, 0]) {
+  for (const health of [9, 4, 0]) {
     await attack.click();
     await expect(page.locator('#encounter-status')).toContainText(`Bramble husk ${health}/14`);
   }

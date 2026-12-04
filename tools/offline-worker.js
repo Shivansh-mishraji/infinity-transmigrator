@@ -45,13 +45,14 @@ self.addEventListener('fetch',event=>{
   })());
 });
 self.addEventListener('message',event=>{
-  if(event.data!=='INFINITY_OFFLINE_STATUS'||!event.ports[0]) return;
+  if(!['INFINITY_OFFLINE_STATUS','INFINITY_OFFLINE_REPAIR'].includes(event.data)||!event.ports[0]) return;
   const port=event.ports[0];
   event.waitUntil((async()=>{
     try {
       const cache=await caches.open(CACHE);
-      for(const url of assets.keys()) if(!await cache.match(url)) {
-        port.postMessage({ready:false,version:RELEASE.version});return;
+      for(const [url,digest] of assets) if(!await cache.match(url)) {
+        if(event.data==='INFINITY_OFFLINE_REPAIR') await cache.put(url,await verified(url,digest));
+        else { port.postMessage({ready:false,version:RELEASE.version});return; }
       }
       port.postMessage({ready:true,version:RELEASE.version});
     } catch { port.postMessage({ready:false,version:RELEASE.version}); }

@@ -10,6 +10,9 @@ jobs:
         node: [22, 24]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
@@ -22,3 +25,25 @@ jobs:
         if: matrix.node == 24
       - run: npm run test:browser
         if: matrix.node == 24
+
+      - name: Package verified checkpoint
+        if: matrix.node == 24 && github.event_name == 'pull_request'
+        run: |
+          mkdir -p checkpoint
+          git archive --format=zip --output=checkpoint/INFINITY-source.zip HEAD
+          (cd dist && zip -qr ../checkpoint/INFINITY-offline-build.zip .)
+          git bundle create checkpoint/INFINITY-history.bundle HEAD
+          git bundle verify checkpoint/INFINITY-history.bundle
+          unzip -tq checkpoint/INFINITY-source.zip
+          unzip -tq checkpoint/INFINITY-offline-build.zip
+          cp OFFLINE_VERIFICATION.md TEST_REPORT.md PLAYING_ARCANE.md checkpoint/
+          find test-results -name offline-gameplay.png -exec cp {} checkpoint/ \;
+          git rev-parse HEAD > checkpoint/COMMIT.txt
+          (cd checkpoint && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: matrix.node == 24 && github.event_name == 'pull_request'
+        with:
+          name: INFINITY-verified-checkpoint
+          path: checkpoint/
+          retention-days: 7
+          if-no-files-found: error

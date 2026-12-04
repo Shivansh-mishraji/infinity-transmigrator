@@ -8,21 +8,17 @@ function show(message: string, canRetry = false) {
   status.textContent = message;
   retry.hidden = !canRetry;
 }
-async function check() {
-  if (registration?.waiting && navigator.serviceWorker.controller) {
-    show('Update downloaded. Close all game windows and reopen to apply it.');
-    return;
-  }
+async function check(repair = false) {
   const worker = navigator.serviceWorker.controller;
   if (!worker) { show('Offline installation pending. Keep this window open.', true); return; }
   const channel = new MessageChannel();
   try {
     const result = await new Promise<{ready: boolean; version: string}>((resolve,reject)=>{
-      const timeout = window.setTimeout(()=>reject(new Error('Offline status timed out')),5000);
+      const timeout = window.setTimeout(()=>reject(new Error('Offline status timed out')),repair?30000:5000);
       channel.port1.onmessage = event => { window.clearTimeout(timeout); resolve(event.data); };
-      worker.postMessage('INFINITY_OFFLINE_STATUS',[channel.port2]);
+      worker.postMessage(repair ? 'INFINITY_OFFLINE_REPAIR' : 'INFINITY_OFFLINE_STATUS',[channel.port2]);
     });
-    show(result.ready ? 'Offline ready · '+result.version.slice(0,12) : 'Offline files incomplete. Reconnect and repair or reload.',!result.ready);
+    show(result.ready ? 'Offline ready · '+result.version.slice(0,12)+(registration?.waiting?' · Update downloaded; close all game windows to apply.':'') : 'Offline files incomplete. Reconnect and repair or reload.',!result.ready);
   } catch { show('Offline readiness could not be confirmed.',true); }
   finally { channel.port1.close(); }
 }
@@ -38,7 +34,7 @@ async function install() {
       });
     });
     void check();
-  } catch { show('Offline installation unavailable. Reconnect and retry.',true); }
+  } catch { if(navigator.serviceWorker.controller) void check(); else show('Offline installation unavailable. Reconnect and retry.',true); }
 }
 if (!import.meta.env.PROD) show('Offline installation is available in the production build.');
 else if (!('serviceWorker' in navigator)) show('Offline installation requires a supported secure browser.');
@@ -48,7 +44,7 @@ else {
   retry.onclick=()=>void (async()=>{
     if(registration) {
       try { await registration.update(); } catch { /* Existing version remains usable. */ }
-      if(navigator.serviceWorker.controller) { location.reload(); return; }
+      if(navigator.serviceWorker.controller) { await check(true); return; }
     }
     await install();
   })();

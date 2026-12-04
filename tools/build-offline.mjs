@@ -2,9 +2,10 @@ import { readdir, readFile, writeFile, mkdir, copyFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const root = new URL('../dist/', import.meta.url);
-const dist = decodeURIComponent(root.pathname);
+const dist = fileURLToPath(root);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const pngCRC = data => {
   let crc = 0xffffffff;
