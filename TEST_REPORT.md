@@ -89,3 +89,7 @@ Commit `05806b1d5dac04057dab3dcbe0be31dca7f3b1fd`, hosted run 47266484760: 61 No
 ## Verified economy and visual checkpoint
 
 778233292a4d268489b8ed68bf0a1aea4a3dcefd, run 47267426376: 64 Node and 33 Chromium cases passed, including named character creation, work, trade, mobile settings controls and prior offline adventure. Artifacts and checksums passed; source ZIP independently matched 84 Git files and all seven assets. v16 beneficiary, Mending Light and actual boss combat scenarios are pending verification.
+
+## Verified ranged-combat checkpoint
+
+`b6f34e26151416ca2a3de4773d53ab0d872d6883`, hosted run 47269491705: 70 Node tests, 39 Chromium cases, production build and artifact packaging passed. Tests cover projectile walls/range/collisions, causal arrows and bow wear, fork isolation, save migration, mobile aiming and guidance preference. Follow-up tests cover profile creation, specialty, delayed ending, residence and production UI profiling; results pending. No local execution claim.

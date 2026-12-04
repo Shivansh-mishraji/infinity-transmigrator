@@ -1,0 +1,3 @@
+# Performance methodology
+
+Hosted Node 24 CI writes SIMULATION_PERFORMANCE.json for a ten-year world advancement and save export sizes/timing; the Chromium offline project writes PERFORMANCE.json for UI-visible startup, movement, farming, save, reload and ten-year advancement latency and 30 idle animation-frame intervals. UI measurements include browser scheduling, Playwright waits and IndexedDB writes; they are not isolated disk measurements. Idle requestAnimationFrame intervals are not combat FPS. JS heap measurement, if available, is browser-reported. No physical mobile hardware, CPU utilization, long-session battery, combat frame-time or statistically representative device benchmark has been measured. Do not extrapolate these results to all devices.

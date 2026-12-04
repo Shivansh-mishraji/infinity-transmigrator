@@ -1409,3 +1409,14 @@ Partial delivery and the next implementation task are tracked in staging order i
 - [Persistence](PROJECT_SPEC.md#L1050): v14 migration verified; v15 candidate requires checks.
 - [UI](PROJECT_SPEC.md#L1103) and [assets/audio](PROJECT_SPEC.md#L1145): original pixel-style visual/audio candidate; finished assets, tutorials and release usability require further playtesting.
 - [Testing](PROJECT_SPEC.md#L1235) and [definition of done](PROJECT_SPEC.md#L1394): all gates remain open until actual complete acceptance; hosted Archive evidence 47266484760.
+
+## First Adventure release gate traceability
+
+- Ranged combat/ammunition: verified 47269491705; physical bow, wall collision, finite flight and conserved ammunition. Broader aiming/playtesting open.
+- Activity progression: farming, crafting and archery have measurable effects. Other named skills remain to implement; physical conditioning remains existing training.
+- Character creation: body appearance and four backgrounds candidate; preserve all migrations and verify in both browser projects.
+- Narrative consequences: delayed branch-specific legacy event candidate. Full institutional/education systems remain open.
+- Residence: work-linked personal lawful occupancy and faster rest candidate; no generalized deeds or subsequent property transfer.
+- Tutorials/navigation: contextual skippable guidance and discovered regions; full interactive onboarding open.
+- Performance: hosted UI timing and engine throughput candidate; not physical-device profiling.
+- Release: keep all final gates open until verification and manual player quality checks; no RC tag or main merge.
