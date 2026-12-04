@@ -1,7 +1,7 @@
 import { freshMagic } from '../combat/magic.ts';
 import { woodlandSchema, woodlandWalkable } from '../combat/woodland.ts';
 import { granarySchema, initialGranary, initialRations } from '../resources/granary.ts';
-import { initialInventory, inventoryHistory, inventorySchema, itemId, toolOperation } from '../resources/inventory.ts';
+import { initialInventory, inventoryHistory, inventorySchema, itemId, toolOperation,equipmentKind } from '../resources/inventory.ts';
 import { emptyPopulation, populationSchema, validPopulation } from '../families/population.ts';
 import { promote, residentSchema } from '../families/resident.ts';
 import { traceDependent } from '../families/household.ts';
@@ -24,11 +24,11 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','equipment_estate', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(), item: itemId.optional(),
-    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(), toolAction: toolOperation.optional(), tool: eventId.optional(),
+    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(), toolAction: toolOperation.optional(), tool: eventId.optional(),toolKind:equipmentKind.optional(),
   }),
   parents: z.array(eventId).max(2),
 });
@@ -310,7 +310,7 @@ function validateWoodland(state: BodyState, ctx: z.RefinementCtx) {
 }
 
 const legacyWoodland = bodyState.extend({ version: z.literal(11) }).superRefine(validateWoodland);
-const currentSchema = bodyState.extend({ version: z.literal(12) }).superRefine((state, ctx) => {
+const currentSchema = bodyState.extend({ version: z.literal(13) }).superRefine((state, ctx) => {
   validateWoodland(state, ctx);
   const lessons = new Set<string>();
   for (const timeline of Object.values(state.branches)) {
@@ -336,7 +336,7 @@ function migrateMagic(state: BodyState): GameState {
   for (const timeline of Object.values(state.branches)) {
     for (const fighter of Object.values(timeline.worlds.arcane.woodland?.fighters ?? {})) fighter.magic ??= freshMagic();
   }
-  return currentSchema.parse({ ...state, version: 12 });
+  return currentSchema.parse({ ...state, version: 13 });
 }
 
 function migrateArcane(state: BodyState): GameState {
@@ -454,6 +454,7 @@ export function parseGame(value: unknown): GameState {
   if (typeof value === 'object' && value !== null && 'version' in value && value.version === 11) {
     return migrateMagic(legacyWoodland.parse(value));
   }
+  if(typeof value==='object'&&value!==null&&'version' in value&&value.version===12)return gameSchema.parse({...value,version:13});
   return gameSchema.parse(value);
 }
 

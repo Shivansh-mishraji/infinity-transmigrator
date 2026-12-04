@@ -1,5 +1,6 @@
 import { freshMagic, magicSchema, tickMagic, wardDefinition } from './magic.ts';
 import { z } from 'zod';
+import { attackCost,basicGear,equipment,type Gear } from './equipment.ts';
 
 export const woodlandTerrain = [
   '#################',
@@ -21,7 +22,7 @@ export const enemyName = 'Bramble husk';
 const count = z.number().int().nonnegative();
 const point = z.object({ x: count, y: count });
 const fighter = z.object({
-  magic: magicSchema.optional(), balm: count.max(3), health: count.max(20), stamina: count.max(10), swing: count.max(2), cooldown: count.max(3), guard: count.max(3),
+  magic: magicSchema.optional(), balm: count.max(3), health: count.max(20), stamina: count.max(10), swing: count.max(2), cooldown: count.max(4), guard: count.max(3),
 });
 export const woodlandSchema = z.object({
   visitor: z.number().int().positive().optional(),
@@ -41,10 +42,11 @@ export const initialWoodland = (): Woodland => ({
 export const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export const woodlandWalkable = (x: number, y: number) => woodlandTerrain[y]?.[x] === '.';
 
-export function startSwing(player: Fighter) {
-  if (player.swing || player.cooldown || player.stamina < 3) return false;
-  player.stamina -= 3;
-  player.swing = 2;
+export function startSwing(player: Fighter,gear:Gear=basicGear) {
+  const cost=attackCost(gear);
+  if (player.swing || player.cooldown || player.stamina < cost) return false;
+  player.stamina -= cost;
+  player.swing = gear.weapon.windup;
   return true;
 }
 
@@ -56,16 +58,19 @@ export function startGuard(player: Fighter) {
 }
 
 // One authoritative step. Outcomes depend on positions at impact, never on frame count.
-export function stepWoodland(woods: Woodland, player: Fighter, strength: number, equipped: boolean) {
+export function stepWoodland(woods: Woodland, player: Fighter, strength: number, equipped: boolean|Gear) {
+  const gear=typeof equipped==='boolean'?{...basicGear,weapon:equipped?equipment.drawknife.weapon!:basicGear.weapon}:equipped;
   const enemy = woods.enemy;
+  let weaponHit=false,shieldHit=false,armorHit=false;
   const gap = distance(woods.position, enemy);
   const beforeEnemy = enemy.health;
   const beforePlayer = player.health;
   const warded = player.magic ? tickMagic(player.magic) : false;
   if (player.cooldown) player.cooldown--;
   if (player.swing && --player.swing === 0) {
-    player.cooldown = 3;
-    if (gap === 1) enemy.health = Math.max(0, enemy.health - (equipped ? 5 : 3) - Math.min(2, Math.floor(strength / 20)));
+    player.cooldown=gear.weapon.recovery;
+    const clear=gap===1||(gap===2&&gear.weapon.reach===2&&(woods.position.x===enemy.x||woods.position.y===enemy.y)&&woodlandWalkable((woods.position.x+enemy.x)/2,(woods.position.y+enemy.y)/2));
+    if(enemy.health>0&&clear&&gap<=gear.weapon.reach){weaponHit=true;enemy.health=Math.max(0,enemy.health-gear.weapon.damage-Math.min(2,Math.floor(strength/20)));}
   }
   const guarded = player.guard > 0;
   if (player.guard) player.guard--;
@@ -74,7 +79,10 @@ export function stepWoodland(woods: Woodland, player: Fighter, strength: number,
   if (enemy.health > 0) {
     if (enemy.windup) {
       if (--enemy.windup === 0) {
-        if (gap === 1) player.health = Math.max(0, player.health - Math.max(0, (guarded ? 1 : 5) - (warded ? wardDefinition.absorption : 0)));
+        if(gap===1){let damage=Math.max(0,(guarded?1:5)-(warded?wardDefinition.absorption:0));
+          if(guarded&&gear.shield&&damage>0){damage=0;shieldHit=true;}
+          if(!guarded&&gear.armor&&damage>0){damage=Math.max(0,damage-2);armorHit=true;}
+          player.health=Math.max(0,player.health-damage);}
         enemy.cooldown = 4;
       }
     } else if (enemy.cooldown) {
@@ -88,5 +96,5 @@ export function stepWoodland(woods: Woodland, player: Fighter, strength: number,
       else if (dy && woodlandWalkable(enemy.x, enemy.y + dy)) enemy.y += dy;
     }
   }
-  return { defeated: beforeEnemy > 0 && enemy.health === 0, died: beforePlayer > 0 && player.health === 0 };
+  return { defeated: beforeEnemy > 0 && enemy.health === 0, died: beforePlayer > 0 && player.health === 0,weaponHit,shieldHit,armorHit };
 }

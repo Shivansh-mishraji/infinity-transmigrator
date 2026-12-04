@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { equipment, unarmed, type Kind, type Slot } from '../combat/equipment.ts';
 import type { GameEvent } from '../simulation/schema.ts';
 
 export const provisionsDefinition = {
@@ -19,12 +20,13 @@ const count = z.number().int().nonnegative();
 export const itemId = z.enum(['timber', 'stone', 'brace']);
 export type Item = z.infer<typeof itemId>;
 const stack = z.record(itemId, count);
-export const toolDefinition = { name: 'Stone drawknife', massGrams: 7000, maxDurability: 3 } as const;
+export const toolDefinition=equipment.drawknife;
+export const equipmentKind=z.enum(['drawknife','club','sword','spear','shield','armor']);
 export const toolOperation = z.enum(['make', 'equip', 'store', 'retrieve', 'repair']);
 export type ToolOperation = z.infer<typeof toolOperation>;
 const tools = z.record(z.string().regex(/^e[1-9]\d*$/), z.object({
-  life: count.positive(), durability: count.max(toolDefinition.maxDurability),
-  custody: z.enum(['pack', 'locker']), equipped: z.boolean(),
+  life: count.positive(), durability: count.max(5),
+  custody: z.enum(['pack','locker','estate']), equipped: z.boolean(),kind:equipmentKind.optional(),
 }));
 export const inventorySchema = z.object({
   timber: count.max(12), stone: count.max(10),
@@ -44,54 +46,58 @@ export function mass(balance: Inventory['packs'][string]) {
     items.stone.massGrams * balance.stone + items.brace.massGrams * balance.brace;
 }
 
-export function toolMass(inventory: Inventory, life: number): number {
-  return Object.values(inventory.tools ?? {}).filter(tool => tool.life === life && tool.custody === 'pack').length *
-    toolDefinition.massGrams;
+type Equipment=NonNullable<Inventory['tools']>[string];
+export const definitionOf=(tool:Equipment)=>equipment[tool.kind??'drawknife'];
+export function toolMass(inventory:Inventory,life:number){
+ return Object.values(inventory.tools??{}).filter(t=>t.life===life&&t.custody==='pack').reduce((sum,t)=>sum+definitionOf(t).massGrams,0);
 }
-
-export function activeTool(inventory: Inventory, life: number) {
-  return Object.values(inventory.tools ?? {}).find(tool =>
-    tool.life === life && tool.custody === 'pack' && tool.equipped && tool.durability > 0);
+export function activeEquipment(inventory:Inventory,life:number,slot:Slot){
+ return Object.entries(inventory.tools??{}).find(([,t])=>t.life===life&&t.custody==='pack'&&t.equipped&&t.durability>0&&definitionOf(t).slot===slot);
 }
-
-export function handleTool(inventory: Inventory, operation: ToolOperation, life: number, id: string) {
-  const owner = String(life);
-  const pack = inventory.packs[owner] ?? { timber: 0, stone: 0, brace: 0 };
-  const tools = inventory.tools ??= {};
-  if (operation === 'make') {
-    if (Object.hasOwn(tools, id) || pack.brace < 1 || pack.stone < 1) throw new Error('A drawknife needs a brace and a stone');
-    pack.brace--;
-    pack.stone--;
-    tools[id] = { life, durability: toolDefinition.maxDurability, custody: 'pack', equipped: false };
-    return;
-  }
-  const tool = Object.hasOwn(tools, id) ? tools[id] : undefined;
-  if (!tool || tool.life !== life) throw new Error('This physical life does not own that tool');
-  switch (operation) {
-    case 'equip':
-      if (tool.custody !== 'pack' || tool.durability === 0) throw new Error('Retrieve and repair the drawknife before equipping it');
-      for (const owned of Object.values(tools)) if (owned.life === life) owned.equipped = false;
-      tool.equipped = true;
-      break;
-    case 'store':
-      if (tool.custody !== 'pack') throw new Error('Tool already stored');
-      tool.equipped = false;
-      tool.custody = 'locker';
-      break;
-    case 'retrieve':
-      if (tool.custody !== 'locker' || mass(pack) + toolMass(inventory, life) + toolDefinition.massGrams > packLimitGrams) {
-        throw new Error('Retrieve requires locker custody and pack space');
-      }
-      tool.custody = 'pack';
-      break;
-    case 'repair':
-      if (tool.custody !== 'pack' || tool.durability >= toolDefinition.maxDurability || pack.timber < 1) {
-        throw new Error('Repair requires a worn drawknife and one length of timber');
-      }
-      pack.timber--;
-      tool.durability = toolDefinition.maxDurability;
-      break;
-  }
+export function activeTool(inventory:Inventory,life:number){
+ const t=activeEquipment(inventory,life,'main');return t&&(t[1].kind??'drawknife')==='drawknife'?t[1]:undefined;
+}
+export function combatEquipment(inventory:Inventory|undefined,life:number){
+ const main=inventory&&activeEquipment(inventory,life,'main'),off=inventory&&activeEquipment(inventory,life,'off'),body=inventory&&activeEquipment(inventory,life,'body');
+ return {main,off,body,gear:{weapon:main?definitionOf(main[1]).weapon??unarmed:unarmed,shield:Boolean(off),armor:Boolean(body)}};
+}
+export function canMake(pack:Inventory['packs'][string],kind:Kind){
+ const recipe=equipment[kind].recipe;return pack.timber>=recipe.timber&&pack.stone>=recipe.stone&&pack.brace>=recipe.brace;
+}
+export function handleTool(inventory:Inventory,operation:ToolOperation,life:number,id:string,kind:Kind='drawknife'){
+ const owner=String(life),pack=inventory.packs[owner]??{timber:0,stone:0,brace:0},tools=inventory.tools??={};
+ if(operation==='make'){
+  const d=equipment[kind],recipe=d.recipe;
+  if(Object.hasOwn(tools,id)||!canMake(pack,kind))throw new Error('Missing equipment recipe components');
+  const after=mass(pack)-recipe.timber*items.timber.massGrams-recipe.stone*items.stone.massGrams-recipe.brace*items.brace.massGrams;
+  if(after+toolMass(inventory,life)+d.massGrams>packLimitGrams)throw new Error('Equipment exceeds pack capacity');
+  pack.timber-=recipe.timber;pack.stone-=recipe.stone;pack.brace-=recipe.brace;inventory.packs[owner]=pack;
+  tools[id]={life,durability:d.maxDurability,custody:'pack',equipped:false,...(kind==='drawknife'?{}:{kind})};return;
+ }
+ const t=Object.hasOwn(tools,id)?tools[id]:undefined;
+ if(!t||t.life!==life||t.custody==='estate')throw new Error('This physical life does not own accessible equipment');
+ const d=definitionOf(t);
+ switch(operation){
+ case 'equip':
+  if(t.custody!=='pack'||!t.durability)throw new Error('Retrieve and repair equipment before equipping it');
+  for(const owned of Object.values(tools))if(owned.life===life&&definitionOf(owned).slot===d.slot)owned.equipped=false;
+  t.equipped=true;break;
+ case 'store':
+  if(t.custody!=='pack')throw new Error('Tool already stored');
+  t.equipped=false;t.custody='locker';break;
+ case 'retrieve':
+  if(t.custody!=='locker'||mass(pack)+toolMass(inventory,life)+d.massGrams>packLimitGrams)throw new Error('Retrieve requires locker custody and pack space');
+  t.custody='pack';break;
+ case 'repair':
+  if(t.custody!=='pack'||t.durability>=d.maxDurability||pack.timber<1)throw new Error('Repair requires worn equipment and one length of timber');
+  pack.timber--;t.durability=d.maxDurability;break;
+ }
+}
+export function wearEquipment(inventory:Inventory,life:number,id:string){
+ const t=inventory.tools?.[id];if(!t||t.life!==life||t.custody!=='pack'||!t.equipped||!t.durability)throw new Error('Invalid equipment wear');t.durability--;
+}
+export function holdEstate(inventory:Inventory,life:number){
+ let moved=false;for(const t of Object.values(inventory.tools??{}))if(t.life===life&&t.custody!=='estate'){t.custody='estate';t.equipped=false;moved=true;}return moved;
 }
 
 type Balance = { quantity: number; capacity: number };
@@ -171,12 +177,22 @@ export function inventoryHistory(events: readonly GameEvent[], realm: string, li
   const inventory = initialInventory();
   for (const event of events) {
     if (event.world !== realm) continue;
+    if(event.type==='equipment_wear'){
+      const {life,tool}=event.data;
+      if(realm!=='arcane'||!life||!tool||lifeRealms.get(life)!==realm||!event.parents.includes(tool))throw new Error('Invalid wear receipt');
+      wearEquipment(inventory,life,tool);continue;
+    }
+    if(event.type==='equipment_estate'){
+      const {life}=event.data;
+      if(!life||lifeRealms.get(life)!==realm||!events.some(death=>event.parents.includes(death.id)&&death.type==='body_death'&&death.data.life===life&&death.world===realm)||!holdEstate(inventory,life))throw new Error('Invalid or duplicate estate');
+      continue;
+    }
     if (event.type === 'tool_transaction') {
-      const { toolAction, tool, life, x, y } = event.data;
+      const { toolAction, tool, life, x, y, toolKind } = event.data;
       if (realm !== 'arcane' || !toolAction || !life || lifeRealms.get(life) !== realm ||
           (toolAction !== 'equip' && (x !== facility.x || y !== facility.y)) ||
-          (toolAction !== 'make' && !tool)) throw new Error('Invalid equipment receipt');
-      handleTool(inventory, toolAction, life, toolAction === 'make' ? event.id : tool!);
+          (toolAction !== 'make' && (!tool||toolKind))) throw new Error('Invalid equipment receipt');
+      handleTool(inventory, toolAction, life, toolAction === 'make' ? event.id : tool!,toolKind);
       continue;
     }
     if (event.type !== 'resource_transaction') continue;

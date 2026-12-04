@@ -1,7 +1,8 @@
 import { balmPatch, combatStepMs, distance, enemyName, villageGate, woodlandGate } from '../../packages/combat/woodland.ts';
 import { isActiveRealm } from '../../content/worlds/availability.ts';
 import { farm } from '../../content/worlds/terrain.ts';
-import { facility, items, mass, toolDefinition, toolMass, activeTool, type ToolOperation, packLimitGrams, workSite, type Item, type Operation } from '../../packages/resources/inventory.ts';
+import { attackCost,equipment,type Kind } from '../../packages/combat/equipment.ts';
+import { facility, items, mass, definitionOf,toolMass,combatEquipment,canMake, type ToolOperation, packLimitGrams, workSite, type Item, type Operation } from '../../packages/resources/inventory.ts';
 import { names } from '../../packages/families/household.ts';
 import { localGreeting } from '../../packages/ai/dialogue.ts';
 import { occupations } from '../../content/worlds/occupations.ts';
@@ -52,6 +53,8 @@ function renderVessel() {
 destination.onchange = renderVessel;
 
 const toolSelection = element<HTMLSelectElement>('tool-selection');
+const recipeSelection=element<HTMLSelectElement>('equipment-recipe');
+recipeSelection.replaceChildren(...Object.entries(equipment).map(([id,d])=>new Option(d.name,id)));
 const toolActions = ['make', 'equip', 'store', 'retrieve', 'repair'] as const;
 const inventoryItem = element<HTMLSelectElement>('inventory-item');
 const operations = ['gather', 'deposit', 'withdraw', 'craft'] as const;
@@ -78,25 +81,20 @@ function renderInventory() {
   const locker = inventory.lockers[owner] ?? empty;
   const carriedMass = mass(pack) + toolMass(inventory, state.soul.life);
   const atBench = position.x === facility.x && position.y === facility.y;
-  const previous = toolSelection.value;
-  const owned = Object.entries(inventory.tools ?? {}).filter(([, tool]) => tool.life === state.soul.life);
-  toolSelection.replaceChildren(...owned.map(([id, tool]) => new Option(
-    `${toolDefinition.name} ${id} · ${tool.durability}/3 · ${tool.custody}`, id,
-  )));
-  if (owned.some(([id]) => id === previous)) toolSelection.value = previous;
-  const tool = inventory.tools?.[toolSelection.value];
-  element('tool-status').textContent = tool ?
-    `${tool.equipped ? 'Equipped' : 'Unequipped'} · ${tool.durability === 0 ? 'Broken' : `Condition ${tool.durability} / 3`} · ${tool.custody}` :
-    `Bench recipe: 1 brace (${pack.brace} carried) + 1 stone (${pack.stone} carried) · 3 days · 7 kg`;
-  const toolAllowed = {
-    make: pack.brace >= 1 && pack.stone >= 1,
-    equip: tool?.custody === 'pack' && tool.durability > 0 && !tool.equipped,
-    store: tool?.custody === 'pack',
-    retrieve: tool?.custody === 'locker' && carriedMass + toolDefinition.massGrams <= packLimitGrams,
-    repair: tool?.custody === 'pack' && tool.durability < 3 && pack.timber >= 1,
-  };
-  for (const operation of toolActions) element<HTMLButtonElement>('tool-' + operation).disabled =
-    !embodiedAdult(state) || !toolAllowed[operation] || (operation !== 'equip' && !atBench);
+  const previous=toolSelection.value;
+  const owned=Object.entries(inventory.tools??{}).filter(([,t])=>t.life===state.soul.life&&t.custody!=='estate');
+  toolSelection.replaceChildren(...owned.map(([id,t])=>new Option(`${definitionOf(t).name} ${id} · ${t.durability}/${definitionOf(t).maxDurability} · ${t.custody}`,id)));
+  if(owned.some(([id])=>id===previous))toolSelection.value=previous;
+  const tool=inventory.tools?.[toolSelection.value],d=tool?definitionOf(tool):undefined;
+  const kind=recipeSelection.value as Kind,recipe=equipment[kind];
+  element('equipment-recipe-info').textContent=Object.entries(recipe.recipe).filter(([,n])=>n>0).map(([id,n])=>n+' '+id).join(' + ')+` · ${recipe.days} day(s) · ${recipe.massGrams/1000} kg · Strength ${recipe.strength} to equip.`;
+  element('tool-status').textContent=tool&&d?`${tool.equipped?'Equipped':'Unequipped'} · ${tool.durability===0?'Broken':`Condition ${tool.durability} / ${d.maxDurability}`} · ${tool.custody} · ${d.slot}`:'No equipment owned yet.';
+  const toolAllowed={make:canMake(pack,kind),equip:tool?.custody==='pack'&&tool.durability>0&&!tool.equipped&&currentLife(state).strength>=d!.strength,store:tool?.custody==='pack',retrieve:tool?.custody==='locker'&&carriedMass+d!.massGrams<=packLimitGrams,repair:tool?.custody==='pack'&&tool.durability<d!.maxDurability&&pack.timber>=1};
+  for(const operation of toolActions){
+    const button=element<HTMLButtonElement>('tool-'+operation);
+    button.textContent=operation[0].toUpperCase()+operation.slice(1)+' '+(operation==='make'?recipe.label:d?.label??recipe.label);
+    button.disabled=!embodiedAdult(state)||!toolAllowed[operation]||(operation!=='equip'&&!atBench);
+  }
   const kg = (grams: number) => `${grams / 1000} kg`;
   element('inventory-status').textContent =
     `Pack ${kg(carriedMass)} / ${kg(packLimitGrams)} · Timber stand ${inventory.timber} · Quarry ${inventory.stone}`;
@@ -158,20 +156,21 @@ function render() {
   for (const button of element('directions').querySelectorAll('button')) button.disabled = !adult;
   renderVessel();
   element('settlement-inventory').hidden = inWoods;
+  const loadout=combatEquipment(instance.inventory,body.number);
   const combatStatus = element('encounter-status');
   combatStatus.hidden = !inWoods;
   if (inWoods && woods && fighter) {
     const condition = woods.enemy.health === 0 ? 'Defeated' : woods.enemy.windup ? 'Preparing strike' :
       woods.enemy.cooldown ? 'Recovering' : 'Alert';
-    const wielded = instance.inventory && activeTool(instance.inventory, body.number) ? 'Drawknife' : 'Unarmed';
-    combatStatus.textContent = `Health ${fighter.health}/20 · Stamina ${fighter.stamina}/10 · ${wielded} · Balm ${fighter.balm} · Mana ${fighter.magic?.mana ?? 8}/8 · ${fighter.magic?.preparing ? "Preparing ward · " : fighter.magic?.remaining ? "Ward active · " : ""}${enemyName} ${woods.enemy.health}/14 · ${condition}`;
+    const wielded=loadout.main?definitionOf(loadout.main[1]).name:'Unarmed';
+    combatStatus.textContent = `Health ${fighter.health}/20 · Stamina ${fighter.stamina}/10 · ${wielded} · Reach ${loadout.gear.weapon.reach}${loadout.off?' · Shield':''}${loadout.body?' · Armor':''} · Balm ${fighter.balm} · Mana ${fighter.magic?.mana ?? 8}/8 · ${fighter.magic?.preparing ? "Preparing ward · " : fighter.magic?.remaining ? "Ward active · " : ""}${enemyName} ${woods.enemy.health}/14 · ${condition}`;
   }
   const gate = element<HTMLButtonElement>('woods-enter');
   gate.hidden = inWoods || state.world !== 'arcane';
   gate.disabled = !adult || distance(position, villageGate) !== 0;
   const actions = {
     leave: inWoods && distance(position, woodlandGate) === 0,
-    attack: inWoods && Boolean(woods?.enemy.health) && !fighter?.swing && !fighter?.cooldown && (fighter?.stamina ?? 0) >= 3,
+    attack: inWoods && Boolean(woods?.enemy.health) && !fighter?.swing && !fighter?.cooldown && (fighter?.stamina ?? 0) >= attackCost(loadout.gear),
     ward: inWoods && Boolean(state.soul.wardLesson && fighter?.magic &&
       fighter.magic.mana >= 4 && !fighter.magic.recovery && !fighter.magic.remaining && !fighter.magic.preparing),
     guard: inWoods && Boolean(woods?.enemy.health) && !fighter?.guard && !fighter?.swing && (fighter?.stamina ?? 0) >= 2,
@@ -392,9 +391,10 @@ files.onchange = () => {
   });
 };
 toolSelection.onchange = renderInventory;
+recipeSelection.onchange=renderInventory;
 for (const operation of toolActions) {
   element('tool-' + operation).onclick = () => run({
-    type: 'tool', operation: operation as ToolOperation, id: operation === 'make' ? undefined : toolSelection.value,
+    type: 'tool', operation: operation as ToolOperation, id: operation === 'make' ? undefined : toolSelection.value,...(operation==='make'?{kind:recipeSelection.value as Kind}:{}),
   });
 }
 inventoryItem.onchange = renderInventory;

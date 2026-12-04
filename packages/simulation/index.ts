@@ -1,7 +1,8 @@
+import { equipment,type Kind } from '../combat/equipment.ts';
 import { castWard } from '../combat/magic.ts';
 import { balmPatch, distance, initialFighter, initialWoodland, startGuard, startSwing, stepWoodland, villageGate, woodlandGate, woodlandWalkable } from '../combat/woodland.ts';
 import { harvest, initialGranary, payRations, wagesFrom, type Wage } from '../resources/granary.ts';
-import { activeTool, facility, handleTool, initialInventory, itemId, toolOperation, provisionChange, transact, transferProvisions, workSite, type Item, type Operation, type ToolOperation } from '../resources/inventory.ts';
+import { combatEquipment, definitionOf, equipmentKind, holdEstate, wearEquipment, facility, handleTool, initialInventory, itemId, toolOperation, provisionChange, transact, transferProvisions, workSite, type Item, type Operation, type ToolOperation } from '../resources/inventory.ts';
 import { emptyPopulation, tickPopulation } from '../families/population.ts';
 import { promote, workResident } from '../families/resident.ts';
 import { names } from '../families/household.ts';
@@ -16,7 +17,7 @@ import type { GameState, Timeline, GameEvent } from './schema.ts';
 
 export type Command =
   | { type: 'woodland'; action: 'enter' | 'leave' | 'attack' | 'guard' | 'tick' | 'loot' | 'rest' | 'forage' | 'heal' | 'report' | 'learn' | 'ward' }
-  | { type: 'tool'; operation: ToolOperation; id?: string }
+  | { type: 'tool'; operation: ToolOperation; id?: string; kind?:Kind }
   | { type: 'farm' }
   | { type: 'resource'; operation: Operation; item: Item }
   | { type: 'move'; direction: keyof typeof directions }
@@ -35,7 +36,7 @@ function fail(message: string): never { throw new Error(message); }
 export function create(seed = 1, world = "arcane"): GameState {
  if (!Number.isSafeInteger(seed)) fail("Invalid seed");
  if(!worlds.some(w=>w.id===world)) fail("Unknown world");
- const s: GameState = {version:12,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
+ const s: GameState = {version:13,bodies:[makeLife(seed, 1, 'root', world, 0, 'initial')],seed,seq:0,soul:{id:"player",xp:0,memories:[],life:1},active:"root",world,branches:{}};
  s.branches.root={id:"root",parent:null,forkDay:0,day:0,events:[],worlds:Object.fromEntries(worlds.map(w=>[w.id,{stage:0,inventory:initialInventory(), ...(w.id === 'arcane' ? { granary: initialGranary(), farmPouches: {} } : {}),population:emptyPopulation(),social:initialSocial(w.id),npcs:[{id:w.id+":hero",name:w.hero,age:20,skill:10,alive:true,trust:0,goal:"protect "+w.faction,biography:occupations[w.id][2],activity:initialActivity(seed,w.id+":hero")},{id:w.id+":rival",name:w.rival,age:23,skill:12,alive:true,trust:0,goal:"gain influence",biography:occupations[w.id][3],activity:initialActivity(seed,w.id+":rival")}] as [Timeline["worlds"][string]["npcs"][number], Timeline["worlds"][string]["npcs"][number]]}]))};
  return s;
 }
@@ -44,6 +45,9 @@ function event(s: GameState, b: Timeline, world: string, type: GameEvent["type"]
  const social = b.worlds[world].social;
  if (social) remember(social, e);
  return e.id;
+}
+function settleEquipment(s:GameState,b:Timeline,world:string,life:number,death:string){
+ const inventory=b.worlds[world].inventory;if(inventory&&holdEstate(inventory,life))event(s,b,world,'equipment_estate',{life,summary:'Equipment held in the unclaimed estate.'},[death]);
 }
 export function command(input: GameState, c: Command): GameState {
  const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
@@ -118,7 +122,7 @@ export function command(input: GameState, c: Command): GameState {
      break;
    }
    if (c.action === 'attack') {
-     if (woods.enemy.health === 0 || !startSwing(player)) return input;
+     if (woods.enemy.health === 0 || !startSwing(player,combatEquipment(w.inventory,body.number).gear)) return input;
      break;
    }
    if (c.action === 'guard') {
@@ -150,7 +154,11 @@ export function command(input: GameState, c: Command): GameState {
    if (c.action !== 'tick') fail('Unknown woodland action');
    if (!player.swing && !player.guard && !player.cooldown && player.stamina === 10 && !player.magic?.recovery &&
        (woods.enemy.health === 0 || (distance(woods.position, woods.enemy) > 5 && !woods.enemy.windup))) return input;
-   const result = stepWoodland(woods, player, body.strength, Boolean(w.inventory && activeTool(w.inventory, body.number)));
+   const loadout=combatEquipment(w.inventory,body.number);
+   const result=stepWoodland(woods,player,body.strength,loadout.gear);
+   for(const entry of [result.weaponHit?loadout.main:undefined,result.shieldHit?loadout.off:undefined,result.armorHit?loadout.body:undefined]){
+     if(!entry||!w.inventory)continue;wearEquipment(w.inventory,body.number,entry[0]);event(s,b,s.world,'equipment_wear',{life:body.number,tool:entry[0]},[entry[0]]);
+   }
    if (result.defeated) event(s, b, s.world, 'woodland_victory', {
      life: body.number, summary: 'The Bramble husk fell. Its archive seal can be recovered.',
    }, b.events.filter(incident => incident.type === 'woodland_discovered').slice(-1).map(incident => incident.id));
@@ -161,6 +169,7 @@ export function command(input: GameState, c: Command): GameState {
        branch: b.id, day: b.day,
        event: event(s, b, s.world, 'body_death', { life: body.number, summary: 'Fell to the Bramble husk.' }),
      };
+     settleEquipment(s,b,s.world,body.number,body.death.event);
      s.soul.memories.push({ branch: b.id, world: s.world, day: b.day });
    }
    break;
@@ -169,13 +178,16 @@ export function command(input: GameState, c: Command): GameState {
    if (s.world !== 'arcane' || !w.inventory || !toolOperation.safeParse(c.operation).success) fail('Unknown tool action');
    const position = w.position ?? spawn;
    if (c.operation !== 'equip' && (position.x !== facility.x || position.y !== facility.y)) fail('Go to the warehouse bench');
-   const duration = c.operation === 'make' ? 3 : c.operation === 'repair' ? 1 : 0;
+   const kind=c.kind??'drawknife';
+   if(!equipmentKind.safeParse(kind).success||(c.operation!=='make'&&c.kind))fail('Invalid equipment kind');
+   if(c.operation==='equip'){const t=w.inventory.tools?.[c.id??''];if(t&&body.strength<definitionOf(t).strength)fail('Train physical strength before equipping this item');}
+   const duration=c.operation==='make'?equipment[kind].days:c.operation==='repair'?1:0;
    if (duration >= body.lifespan - body.ageDays) fail('The body cannot complete the work');
    if (duration) advance(s, duration);
    const id = event(s, b, s.world, 'tool_transaction', {
-     life: body.number, toolAction: c.operation, ...(c.id ? { tool: c.id } : {}), x: position.x, y: position.y,
+     life: body.number, toolAction: c.operation, ...(c.id ? { tool: c.id } : {}), x: position.x, y: position.y,...(c.operation==='make'&&kind!=='drawknife'?{toolKind:kind}:{}),
    }, c.id && c.operation !== 'make' ? [c.id] : []);
-   handleTool(w.inventory, c.operation, body.number, c.operation === 'make' ? id : c.id ?? '');
+   handleTool(w.inventory, c.operation, body.number, c.operation === 'make' ? id : c.id ?? '',kind);
    break;
  }
  case "resource": {
@@ -324,6 +336,7 @@ function advance(state: GameState, days: number) {
       timeline.day = starts.get(branch)! + offset;
       body.death = { branch, day: timeline.day,
         event: event(state, timeline, body.world, 'body_death', { life: body.number }) };
+      settleEquipment(state,timeline,body.world,body.number,body.death.event);
       if (body === occupied) state.soul.memories.push({ branch, world: body.world, day: timeline.day });
     }
   }

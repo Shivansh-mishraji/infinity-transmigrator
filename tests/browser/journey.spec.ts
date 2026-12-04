@@ -201,6 +201,9 @@ test('craft and equip a unique drawknife, then extract two lengths with one acti
   await expect(page.locator('#item-info')).toContainText('Pack 2');
   await page.reload();
   await expect(page.locator('#tool-status')).toContainText('Condition 2 / 3');
+  await walk('east');
+  await page.getByRole('button',{name:'Repair drawknife'}).click();
+  await expect(page.locator('#tool-status')).toContainText('Condition 3 / 3');
 });
 
 test('explore Alderwake, defeat its husk, recover evidence and return after reload', async ({ page }) => {
@@ -244,4 +247,19 @@ test('explore Alderwake, defeat its husk, recover evidence and return after relo
   await expect(page.locator('#encounter-status')).toContainText('Mana 4/8');
   await page.reload();
   await expect(page.locator('#encounter-status')).toContainText('Mana 4/8');
+});
+
+test('craft and equip a conventional club and keep it across reload',async({page})=>{
+ await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
+ await page.getByRole('button',{name:'Walk west'}).click();
+ await page.getByRole('button',{name:'Gather',exact:true}).click();
+ await expect(page.locator('#item-info')).toContainText('Pack 1');
+ await page.getByRole('button',{name:'Walk east'}).click();
+ await page.locator('#equipment-recipe').selectOption('club');
+ await page.getByRole('button',{name:'Make wooden club'}).click();
+ await expect(page.locator('#tool-status')).toContainText('Condition 5 / 5');
+ await page.getByRole('button',{name:'Equip wooden club'}).click();
+ await expect(page.locator('#tool-status')).toContainText('Equipped');
+ await page.reload();await expect(page.locator('#tool-status')).toContainText('Equipped');
+ await expect(page.locator('#tool-selection')).toContainText('Wooden club');
 });
