@@ -3,7 +3,7 @@ import {audioScene,type Scene} from './audio.ts';
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 export const classicLayout=localStorage.getItem('infinity-layout')==='classic';
 let dialog:HTMLDialogElement|undefined;
-let regions:{woods:boolean;archive:boolean;adult:boolean;bow:boolean;scene:Scene;resource?:'timber'|'stone'}={woods:false,archive:false,adult:true,bow:false,scene:'village'};
+let regions:{woods:boolean;archive:boolean;adult:boolean;bow:boolean;scene:Scene;resource?:'timber'|'stone';learned?:Readonly<Record<string,boolean>>}={woods:false,archive:false,adult:true,bow:false,scene:'village'};
 let signature='';
 const tabs=['Pack','Journal','People','Journey','Settings'] as const;
 type Tab=typeof tabs[number];
@@ -53,6 +53,7 @@ export function initShell(){
  moveTo(panel('Journal'),el('tutorial-panel'),journal,el('archive-panel'));
  moveTo(panel('Journey'),journey,character,saves,el('body'));
  moveTo(panel('Settings'),settings,el('offline-storage'),el('offline-retry'),el('offline-storage-note'));
+ if(settings instanceof HTMLDetailsElement)settings.open=true;
  const diagnostic=button('use-classic','Expanded accessibility / diagnostic layout');
  diagnostic.onclick=()=>{localStorage.setItem('infinity-layout','classic');location.reload();};
  panel('Settings').append(diagnostic);
@@ -93,7 +94,7 @@ export function refreshShell(next:typeof regions){
  const base=archive?'archive-':'woods-';
  text('quick-objective',el('quest-journal').textContent||'');
  const combat=archive?el('archive-hud').textContent:woods?el('encounter-status').textContent:'';
- text('quick-combat',combat||'');
+ text('quick-combat',(combat||'')+(woods&&bow?' · '+el('archery-status').textContent:''));
  el('quick-combat').hidden=!woods;
  if(!woods)el('combat-feedback').hidden=true;
  const attack=controls('quick-attack');attack.textContent=bow?'Shoot':'Attack';attack.disabled=!woods||!ready(bow?'shoot':base+'attack');attack.title=attack.disabled?'Wait for recovery, check stamina, range and ammunition.':'Attack with equipped weapon';
@@ -101,9 +102,9 @@ export function refreshShell(next:typeof regions){
  controls('quick-heal').disabled=!woods||!ready(base+'heal');
  const spell=el<HTMLSelectElement>('quick-spell');
  const chosen=spell.value;
- for(const option of spell.options)option.disabled=(!archive&&option.value==='ember');
- if(spell.selectedOptions[0]?.disabled)spell.value='ward';
- controls('quick-cast').disabled=!woods||!ready(base+(spell.value||chosen));controls('quick-cast').title='Requires learned spell, sufficient mana and recovery time';
+ for(const option of spell.options){const unavailable=!next.learned?.[option.value]||(!archive&&option.value==='ember');option.disabled=unavailable;option.textContent=({ward:'Ward',ember:'Ember',mending:'Mending'}[option.value]??option.value)+(unavailable?' (locked)':'');}
+ if(spell.selectedOptions[0]?.disabled)spell.value=Array.from(spell.options).find(o=>!o.disabled)?.value??'ward';
+ controls('quick-cast').disabled=!woods||!next.learned?.[spell.value]||!ready(base+(spell.value||chosen));controls('quick-cast').title='Requires learned spell, sufficient mana and recovery time';
  el('quick-aim').hidden=!woods||!bow;
  spell.disabled=!woods;
  el('quick-actions').hidden=!woods;

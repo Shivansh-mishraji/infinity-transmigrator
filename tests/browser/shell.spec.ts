@@ -95,3 +95,32 @@ test('touch adventure: defeat husk, learn ward, resolve Archive and explore all 
  await expect(page.locator('#farm-status')).toContainText('Your farm wages 2');
  await page.reload();await expect(page.locator('#quick-objective')).toContainText('remains yours');
 });
+
+test('touch archery uses the compact aiming controls, committed ammunition and a visible projectile',async({page},info)=>{
+ test.setTimeout(90000);
+ await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
+ const walk=async(dir:string,x:number,y:number)=>{await page.getByRole('button',{name:'Walk '+dir}).tap();await expect(page.locator('#location')).toContainText(`Position ${x}, ${y}.`);};
+ const pack=async()=>{await page.locator('#open-pack').tap();await expect(page.locator('#settlement-inventory')).toBeVisible();};
+ const close=async()=>{await page.locator('#drawer-close').tap();await expect(page.locator('#game-drawer')).not.toBeVisible();};
+ await walk('west',8,6);
+ for(let i=1;i<=4;i++){await page.locator('#near-gather').tap();await expect(page.locator('#item-info')).toContainText('Pack '+i);}
+ await walk('east',9,6);await pack();await page.getByRole('button',{name:'Make timber brace'}).tap();
+ await expect(page.locator('#item-info')).toContainText('Pack 2');await page.locator('#equipment-recipe').selectOption('bow');
+ await page.getByRole('button',{name:'Make hunting bow'}).tap();await expect(page.locator('#tool-status')).toContainText('Condition 5 / 5');
+ await page.getByRole('button',{name:'Equip hunting bow'}).tap();await expect(page.locator('#tool-status')).toContainText('Equipped');await close();
+ await walk('east',10,6);await walk('east',11,6);await page.locator('#near-gather').tap();await expect(page.locator('#item-info')).toContainText('Pack 1');
+ await walk('west',10,6);await walk('west',9,6);await pack();await page.getByRole('button',{name:'Craft four arrows'}).tap();await expect(page.locator('#arrow-count')).toContainText('4/24');await close();
+ await walk('north',9,5);for(let x=10;x<=15;x++)await walk('east',x,5);await walk('south',15,6);await page.locator('#near-woods-enter').tap();
+ await expect(page.locator('#quick-combat')).toContainText('Arrows 4');
+ await page.locator('#quick-aim').selectOption('east');await page.locator('#quick-attack').tap();
+ await expect(page.locator('#quick-combat')).toContainText('Arrows 3');
+ await expect(page.locator('#map')).toHaveAttribute('data-projectile','in-flight',{timeout:3000});
+ const projectile=await page.locator('#map').evaluate((canvas:HTMLCanvasElement)=>{
+  const pixels=canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height).data;
+  let count=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]===253&&pixels[i+1]===242&&pixels[i+2]===210)count++;
+  return count;
+ });
+ expect(projectile).toBeGreaterThan(0);
+ await page.screenshot({path:info.outputPath('adventure-archery-touch.png')});
+ await page.reload();await expect(page.locator('#quick-combat')).toContainText('Arrows 3');
+});

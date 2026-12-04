@@ -51,6 +51,7 @@ let revision = 0;
 let recovered = false;
 let busy = false;
 let pendingAction: Command | undefined;
+let visualActivity:'gather'|'farm'|'craft'|undefined;
 const database = openSaves();
 void database.catch(() => {}); // Commands report database failures through perform().
 
@@ -257,7 +258,7 @@ function render() {
   element('archive-lore').textContent=a?.treasure?archiveStory.treasure:a?.rune?archiveStory.rune:a?.document?archiveStory.document:a?.inscription?archiveStory.inscription:'The ruined arch opens into a buried witness hall.';
   const hud=element('archive-hud');hud.hidden=!inArchive;
   if(inArchive&&a&&fighter){
-   hud.textContent='Health '+fighter.health+'/20 · Stamina '+fighter.stamina+'/10 · Mana '+(fighter.magic?.mana??8)+'/8 · '+(loadout.main?definitionOf(loadout.main[1]).name:'Unarmed')+(a.cast?' · Casting Ember Bolt':fighter.magic?.mending?' · Casting Mending Light':'')+' · '+enemyIds.map(id=>enemies[id].name+' '+(id==='archivist'&&a.pacified?'Pacified':a.enemies[id].health+'/'+enemies[id].hp+(a.enemies[id].windup?' · Telegraph':''))).join(' | ');
+   hud.textContent='Health '+fighter.health+'/20 · Stamina '+fighter.stamina+'/10 · Mana '+(fighter.magic?.mana??8)+'/8 · '+(loadout.main?definitionOf(loadout.main[1]).name:'Unarmed')+(a.cast?' · Casting Ember Bolt':fighter.magic?.mending?' · Casting Mending Light':fighter.magic?.remaining?' · Ward '+fighter.magic.remaining+' steps':'')+' · '+enemyIds.map(id=>enemies[id].name+' '+(id==='archivist'&&a.pacified?'Pacified':a.enemies[id].health+'/'+enemies[id].hp+(id==='archivist'&&a.enemies[id].health>0&&a.enemies[id].health<=9?' · Phase II: close pulse':'')+(a.enemies[id].windup?' · Telegraph':''))).join(' | ');
   }
   const allowed:Record<string,boolean>={
    enter:inWoods&&!inArchive&&same(position,archiveGate)&&Boolean(a?.sealed||woods?.loot===body.number),
@@ -407,8 +408,9 @@ function render() {
     }
     return line;
   }));
-  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined,fighter,body.profile,loadout.main?.[1].kind??(loadout.main?'drawknife':undefined),Boolean(loadout.off),Boolean(loadout.body));
-  refreshShell({woods:inWoods,archive:inArchive,adult,bow,scene,resource:!inWoods&&adult?(same(position,deposits.timber)?'timber':same(position,deposits.stone)?'stone':undefined):undefined});
+  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined,fighter,body.profile,loadout.main?.[1].kind??(loadout.main?'drawknife':undefined),Boolean(loadout.off),Boolean(loadout.body),visualActivity,Boolean(body.death));
+  visualActivity=undefined;
+  refreshShell({woods:inWoods,archive:inArchive,adult,bow,scene,learned:{ward:Boolean(state.soul.wardLesson),ember:Boolean(state.soul.emberLesson),mending:Boolean(state.soul.mendingLesson)},resource:!inWoods&&adult?(same(position,deposits.timber)?'timber':same(position,deposits.stone)?'stone':undefined):undefined});
 }
 
 async function perform(operation: () => Promise<void>) {
@@ -462,6 +464,7 @@ function run(action: Command) {
       const after=next.branches[next.active].worlds[next.world].woodland?.fighters[next.soul.life];
       await persist(next);
       guidanceAction(action);
+      if(action.type==='farm')visualActivity='farm';else if(action.type==='resource'&&action.operation==='gather')visualActivity='gather';else if(action.type==='arrows'||action.type==='resource'&&action.operation==='craft'||action.type==='tool'&&['make','repair'].includes(action.operation))visualActivity='craft';
       if(before&&after&&after.health<before.health){feedback('hurt');combatMessage('−'+(before.health-after.health)+' health · move or guard');}
       if(before&&after&&after.health>before.health){feedback('heal');combatMessage('+'+(after.health-before.health)+' health restored');}
       if((action.type==='woodland'||action.type==='archive')&&action.action==='tick'){
@@ -470,6 +473,9 @@ function run(action: Command) {
         if(action.type==='woodland'&&oldArea.woodland&&newArea.woodland&&newArea.woodland.enemy.health<oldArea.woodland.enemy.health)hits.push('−'+(oldArea.woodland.enemy.health-newArea.woodland.enemy.health)+' enemy HP');
         if(action.type==='archive'&&oldArea.archive&&newArea.archive)for(const id of enemyIds){const damage=oldArea.archive.enemies[id].health-newArea.archive.enemies[id].health;if(damage>0)hits.push(enemies[id].name+' −'+damage+' HP');}
         if(hits.length){feedback('impact');combatMessage(hits.join(' · '));}
+        else if(before?.projectile&&!after?.projectile)combatMessage('Arrow missed or struck a wall');
+        else if(before?.swing&&!after?.swing)combatMessage('Swing missed · get within reach');
+        if(before?.magic?.preparing&&after?.magic?.remaining){feedback('rune');combatMessage('Ward active · incoming damage reduced');}
         const latest=next.branches[next.active].events.slice(previous.branches[previous.active].events.length);
         if(latest.some(e=>e.type==='guard_practice')){feedback('guard');combatMessage('Blocked a strike');}
         for(const [id,item] of Object.entries(newArea.inventory?.tools??{}))if(item.durability===0&&(oldArea.inventory?.tools?.[id]?.durability??0)>0)combatMessage(definitionOf(item).name+' broke · repair at the warehouse');

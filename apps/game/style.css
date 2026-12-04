@@ -109,3 +109,5 @@ input:not([type=file]):not([type=checkbox]):not([type=range]){max-width:12rem;ba
  .adventure-layout #context-actions button{min-height:44px;}
  .adventure-layout #game-menu{margin-top:.15rem;}
 }
+
+#quick-aim option,#quick-spell option{background:#1c302a;color:#e9e6d5}.adventure-layout #quick-actions button:disabled{opacity:.5}#drawer-settings>details{margin:0;border:0;padding:.2rem}#drawer-settings>details>summary{display:none}

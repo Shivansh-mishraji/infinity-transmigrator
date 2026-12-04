@@ -48,6 +48,8 @@ jobs:
           find test-results -path '*offline-journeys*' -name adventure-landscape.png -exec cp {} checkpoint/ \;
           find test-results -path '*offline-journeys*' -name adventure-archive-touch.png -exec cp {} checkpoint/ \;
           find test-results -path '*offline-journeys*' -name active-performance.json -exec cp {} checkpoint/ACTIVE_PERFORMANCE.json \;
+          find test-results -path '*offline-journeys*' -name adventure-archery-touch.png -exec cp {} checkpoint/ \;
+          node --experimental-strip-types tools/balance.mjs > checkpoint/BALANCE.json
           git rev-parse HEAD > checkpoint/COMMIT.txt
           (cd checkpoint && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4

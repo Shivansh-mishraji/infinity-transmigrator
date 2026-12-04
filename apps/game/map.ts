@@ -1,7 +1,7 @@
 import {type Kind} from '../../packages/combat/equipment.ts';
 import {type Profile} from '../../packages/souls/profile.ts';
 import {archiveTerrain,archiveGate,archiveEntrance,sealDoor,runeDoor,secretDoor,inscription,library,rune,secret,discovery,enemyIds,livingEnemy,trapTile,archiveWalkable,type Archive} from '../../packages/combat/archive.ts';
-import {balmPatch,villageGate,woodlandGate,woodlandTerrain,type Woodland,type Fighter} from '../../packages/combat/woodland.ts';
+import {balmPatch,villageGate,woodlandGate,woodlandTerrain,woodlandWalkable,type Woodland,type Fighter} from '../../packages/combat/woodland.ts';
 import {deposits,facility} from '../../packages/resources/inventory.ts';
 import {farm,meeting,realmTerrain} from '../../content/worlds/terrain.ts';
 
@@ -29,7 +29,7 @@ const spriteColors:Record<string,Record<string,string>>={
 };
 const animation=new WeakMap<HTMLCanvasElement,{x:number;y:number;region:string;health:number;frame?:number;enemies:Record<string,number>}>();
 const terrainLayers=new Map<string,HTMLCanvasElement>();
-export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,position:Point,hostPresent:boolean,adult:boolean,woods?:Woodland,archive?:Archive,fighter?:Fighter,profile?:Profile,weapon?:Kind,shield=false,armor=false){
+export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,position:Point,hostPresent:boolean,adult:boolean,woods?:Woodland,archive?:Archive,fighter?:Fighter,profile?:Profile,weapon?:Kind,shield=false,armor=false,activity?:'gather'|'farm'|'craft',dead=false){
  const context=canvas.getContext('2d');if(!context)return;const displayContext:CanvasRenderingContext2D=context;let ctx=displayContext;
  const region=archive?'archive':woods?'woodland':world;
  const old=animation.get(canvas);if(old?.frame!==undefined)cancelAnimationFrame(old.frame);
@@ -106,7 +106,7 @@ export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,posit
   }else if(woods){
    marker(archiveGate,'#9a86be','door');label(archiveGate,'A');label(woodlandGate,'E');
    if(woods.herbs){const x=balmPatch.x*tile,y=balmPatch.y*tile;rect(x+14,y+12,3,16,'#699a60');rect(x+8,y+10,16,6,'#b99be0');rect(x+13,y+5,6,16,'#d1b2eb');}
-   if(woods.enemy.health){sprite(woods.enemy,'husk',spriteColors.husk);if(woods.enemy.windup){ctx.strokeStyle='#f4a766';ctx.lineWidth=2;ctx.strokeRect(woods.enemy.x*tile+2,woods.enemy.y*tile+2,28,28);}}
+   if(woods.enemy.health){const e=woods.enemy;sprite(e,'husk',spriteColors.husk);if(e.windup){ctx.strokeStyle='#f4a766';ctx.lineWidth=2;ctx.strokeRect(e.x*tile+2,e.y*tile+2,28,28);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])if(woodlandWalkable(e.x+dx,e.y+dy))rect((e.x+dx)*tile+3,(e.y+dy)*tile+3,26,26,'#ff99652a');}}
    else marker(woods.enemy,'#73876a','rune',true);
   }else if(world==='arcane'){
    label(villageGate,'E');marker(facility,'#d2af71','chest');label(facility,'B');
@@ -114,8 +114,10 @@ export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,posit
    const sx=deposits.stone.x*tile,sy=deposits.stone.y*tile;rect(sx+5,sy+15,12,13,'#84918f');rect(sx+14,sy+8,13,20,'#687d7c');rect(sx+17,sy+9,7,5,'#b6c6b8');
    const fx=farm.x*tile,fy=farm.y*tile;rect(fx+2,fy+2,28,28,'#69553a');for(let i=0;i<3;i++){rect(fx+6+i*9,fy+5,2,22,'#d6b967');rect(fx+3+i*9,fy+8,8,5,'#c8a557');rect(fx+3+i*9,fy+19,8,4,'#b78d4b');}
   }
+  canvas.dataset.projectile=fighter?.projectile?(fighter.projectile.windup?'preparing':'in-flight'):'none';
   if(fighter?.projectile&&!fighter.projectile.windup){const p=fighter.projectile,x=p.x*tile+16,y=p.y*tile+16;const dx=p.aim==='east'?1:p.aim==='west'?-1:0,dy=p.aim==='south'?1:p.aim==='north'?-1:0;ctx.strokeStyle='#ffe0a1';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-dx*10,y-dy*10);ctx.lineTo(x+dx*8,y+dy*8);ctx.stroke();rect(x+dx*8-2,y+dy*8-2,4,4,'#fdf2d2');}
   if(hostPresent&&!woods&&!archive)sprite(meeting,'person',{...personPalette,c:'#ad8a5c',h:'#85887e'});
+  if(dead){const x=position.x*tile,y=position.y*tile;ctx.strokeStyle='#adccdd';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+16,y+16,9,0,Math.PI*2);ctx.stroke();rect(x+14,y+12,4,8,'#d1e5e8');}
   if(adult){
    const p=moving&&old?{x:old.x+(position.x-old.x)*t,y:old.y+(position.y-old.y)*t}:position;
    if(fighter?.guard){ctx.strokeStyle='#b9d2d8';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x*tile+16,p.y*tile+16,14,0,Math.PI*2);ctx.stroke();}
@@ -132,14 +134,15 @@ export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,posit
    else if(weapon==='club'){rect(px+24,py+11,5,12,'#a67b4d');rect(px+23,py+10,7,5,'#745037');}
    else if(weapon==='drawknife'){rect(px+23,py+18,7,3,'#b9cbc5');rect(px+22,py+17,2,5,'#ac8a58');}
    else if(weapon==='bow'){ctx.strokeStyle='#d0a56a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px+24,py+17,8,-1.5,1.5);ctx.stroke();rect(px+24,py+9,1,16,'#e7d6a7');}
+   if(activity){const phase=reduce?1:Math.sin(t*Math.PI);const dy=Math.round(phase*8);ctx.strokeStyle=activity==='craft'?'#d4d9ca':activity==='farm'?'#e6c676':'#bd9a63';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(px+24,py+18);ctx.lineTo(px+29,py+7+dy);ctx.stroke();rect(px+25,py+6+dy,6,3,activity==='craft'?'#c5d2c9':'#a4b26d');for(let i=0;i<3;i++)rect(px+20+i*3,py+25-Math.round(t*7)-i,2,2,'#f0ce81');}
    if(healed){ctx.strokeStyle='#9fdaa3';ctx.lineWidth=2;ctx.strokeRect(px+4,py+4,24,24);}
    if(fighter?.projectile?.windup){ctx.strokeStyle='#d3ae79';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x*tile+18,p.y*tile+14,8,-1.4,1.4);ctx.stroke();}
    if(fighter?.swing){ctx.strokeStyle='#edd8a4';ctx.lineWidth=weapon==='club'?5:3;ctx.beginPath();if(weapon==='spear'){ctx.moveTo(px+21,py+17);ctx.lineTo(px+44,py+17);}else ctx.arc(px+16,py+16,15,-1.2,1.2);ctx.stroke();}
   }
   for(const [id,h] of damage){const p=id==='husk'?woods?.enemy:archive?.enemies[id as keyof Archive['enemies']];if(!p)continue;ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.strokeStyle='#1b2429';ctx.lineWidth=3;const amount='−'+((old?.enemies[id]??h)-h),x=p.x*tile+16,y=p.y*tile+2-Math.round(t*8);ctx.strokeText(amount,x,y);ctx.fillStyle='#ffd28c';ctx.fillText(amount,x,y);}
  }
- if(reduce||(!moving&&!hit&&!healed&&!damage.length)||document.hidden){paint(1);return;}
- const start=performance.now(),duration=160;
+ if(reduce||(!moving&&!hit&&!healed&&!damage.length&&!activity)||document.hidden){paint(1);return;}
+ const start=performance.now(),duration=activity?300:160;
  function frame(now:number){const t=Math.min(1,(now-start)/duration);paint(t);if(t<1&&!document.hidden)next.frame=requestAnimationFrame(frame);}
  paint(0);next.frame=requestAnimationFrame(frame);
 }
