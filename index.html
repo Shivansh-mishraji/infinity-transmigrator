@@ -2,17 +2,27 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>INFINITY · The Transmigrator</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#17251f">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/infinity.svg" type="image/svg+xml">
+  <title>INFINITY · The Forgotten Throne</title>
 </head>
 <body>
   <main>
     <header>
-      <p class="title">INFINITY · The Transmigrator</p>
+      <p class="title">INFINITY · The Forgotten Throne</p>
       <h1 id="realm"></h1>
       <p id="status"></p>
+      <p id="offline-readiness" aria-live="polite">Checking offline installation…</p>
+      <button id="offline-retry" type="button" hidden>Retry offline installation</button>
+      <button id="offline-storage" type="button" hidden>Protect local storage</button>
+      <p id="offline-storage-note">Export your journey regularly; browser data can be removed by the device or user.</p>
       <p id="body" aria-live="polite"></p>
     </header>
+    <p id="unreleased" hidden>This journey is in an unreleased realm. You can export it or load another save slot.</p>
+    <div id="realm-play">
+    <div id="hud-bars"><label>Health <progress id="health-bar" max="20" value="20"></progress></label><label>Mana <progress id="mana-bar" max="8" value="8"></progress></label><label>Stamina <progress id="stamina-bar" max="10" value="10"></progress></label></div>
     <canvas id="map" width="544" height="320" aria-label="Settlement map. Use arrow keys or the direction buttons to walk."></canvas>
     <p id="location" aria-live="polite"></p>
     <div id="directions" class="controls" aria-label="Movement">
@@ -21,9 +31,42 @@
       <button data-direction="south" aria-label="Walk south">↓</button>
       <button data-direction="east" aria-label="Walk east">→</button>
     </div>
+    <section id="archery" hidden class="controls" aria-label="Archery"><p id="archery-status"></p><label>Aim <select id="aim"><option value="north">North ↑</option><option value="east" selected>East →</option><option value="south">South ↓</option><option value="west">West ←</option></select></label><button id="shoot">Shoot arrow</button><small>Space also shoots when focus is on the game.</small></section>
+    <section class="controls" aria-label="Alderwake Wood">
+      <p id="encounter-status" role="status" hidden></p>
+      <button id="woods-enter">Enter Alderwake Wood</button>
+      <button id="woods-leave" hidden>Return to Vesper Hollow</button>
+      <button id="woods-attack" hidden>Attack</button>
+      <button id="woods-guard" hidden>Guard</button>
+      <button id="woods-ward" hidden>Cast Vesper Ward</button><button id="woods-mending" hidden>Cast Mending Light</button>
+      <button id="woods-learn" hidden>Learn Vesper Ward</button>
+      <button id="woods-loot" hidden>Recover archive seal</button>
+      <button id="woods-forage" hidden>Gather balm</button>
+      <button id="woods-heal" hidden>Use balm</button>
+      <button id="woods-report" hidden>Show Kael the seal</button>
+      <button id="woods-rest" hidden>Rest at the warehouse</button>
+    </section>
+    <section class="quest" id="tutorial-panel"><h2>Journey guidance</h2><p id="tutorial-tip"></p><p id="tutorial-progress"></p><p id="tutorial-current"></p><button id="tutorial-next">Skip current lesson</button> <button id="tutorial-skip">Hide guidance</button></section>
+    <section class="quest"><h2>Adventure journal</h2><p id="region-discovery"></p><p id="journal-aftermath"></p><p id="quest-journal"></p>
+    <details><summary>How to play</summary><ul id="tutorial-lessons"></ul><button id="tutorial-enable">Show contextual guidance</button><p>Walk with arrows or touch controls. Work the fields, gather timber and stone, make equipment at the bench and train before fighting. Guard when enemies telegraph a strike. Retreat to the western trail, use balm or rest at the warehouse. Save or export your journey; reincarnation preserves soul history, not ordinary possessions.</p></details></section>
+    <section id="archive-panel" hidden aria-label="Forgotten Archive">
+     <h2>The Drowned Archive</h2><p class="legend">E entrance · I inscription · L library · R rune · S secret catch · W Witness Ledger</p><p id="archive-lore"></p><p id="archive-hud" hidden></p>
+     <div class="controls">
+      <button id="archive-enter" hidden>Enter Forgotten Archive</button><button id="archive-leave" hidden>Leave the Archive</button>
+      <button id="archive-read" hidden>Read entrance inscription</button><button id="archive-unseal" hidden>Use brass seal</button>
+      <button id="archive-study" hidden>Study witness catalogue</button><button id="archive-attune" hidden>Activate witness rune</button>
+      <button id="archive-find" hidden>Open hidden passage</button><button id="archive-attack" hidden>Archive attack</button>
+      <button id="archive-guard" hidden>Archive guard</button><button id="archive-ward" hidden>Archive Vesper Ward</button>
+      <button id="archive-ember" hidden>Cast Ember Bolt</button><button id="archive-mending" hidden>Archive Mending Light</button><button id="archive-heal" hidden>Heal with balm</button>
+      <button id="archive-pacify" hidden>Recite witness oath</button><button id="archive-claim" hidden>Recover Witness Ledger</button>
+      <button id="archive-reveal" hidden>Reveal Ledger to Kael</button><button id="archive-private" hidden>Keep Ledger private</button>
+      <button id="archive-institution" hidden>Entrust Ledger to the village</button>
+     </div>
+    </section>
     <section class="controls" aria-label="Journey">
       <button id="talk">Talk</button>
       <button id="help">Offer aid</button>
+      <button id="challenge">Dispute a decision</button>
       <button id="train">Train 30 days</button>
       <button id="advance">Wait 90 days</button>
       <button id="years">Wait 10 years</button>
@@ -36,6 +79,9 @@
       <button id="fork">Fork</button>
     </section>
     <p id="dialogue" aria-live="polite" hidden></p>
+    </div>
+    <details class="quest"><summary>Settings</summary><label><input id="audio-enabled" type="checkbox"> Enable local audio</label><p><label>Music <input id="music-volume" type="range" min="0" max="100" value="35"></label> <label>Effects <input id="effects-volume" type="range" min="0" max="100" value="55"></label></p><label><input id="reduce-motion" type="checkbox"> Reduce movement animation</label></details>
+    <details class="quest"><summary>Create a new character</summary><p>Choose a name and a world seed. The seed determines your initial body traits and simulation history. Select a save slot below before creating.</p><label>Name <input id="character-name" maxlength="40" value="Wanderer"></label> <label>World seed <input id="character-seed" type="number" step="1" value="1"></label> <div class="profile-grid"><label>Skin tone <select id="profile-skin"></select></label><label>Hair style <select id="profile-hair"></select></label><label>Hair color <select id="profile-hairColor"></select></label><label>Clothing <select id="profile-clothing"></select></label><label>Background <select id="profile-background"></select></label></div><p id="profile-effect"></p><button id="profile-random">Randomize from seed</button> <button id="new-game">Create character</button></details>
     <section class="controls" aria-label="Saves">
       <label>Save slot <select id="slot"></select></label>
       <button id="load">Load slot</button>
@@ -45,10 +91,48 @@
     </section>
     <p id="notice" role="status"></p>
     <p id="error" role="alert"></p>
-    <details><summary>Local residents</summary><ul id="residents"></ul></details>
+    <div id="realm-records">
+    <details id="settlement-inventory" open><summary>Inventory and warehouse</summary>
+      <p id="inventory-status"></p>
+      <p id="farm-status"></p>
+      <button id="farm">Work the Vesper fields</button>
+      <label>Item <select id="inventory-item"></select></label>
+      <p id="item-info"></p>
+      <div class="controls">
+        <button id="gather">Gather</button>
+        <button id="deposit">Deposit</button>
+        <button id="withdraw">Withdraw</button>
+        <button id="craft">Make timber brace</button>
+      </div>
+      <section id="market-panel" class="quest" aria-label="Vesper cooperative"><h2>Vesper cooperative</h2><p>Work the fields for rations and crowns, then trade at the warehouse. The selected inventory item is traded one unit at a time.</p><p id="market-status"></p><p id="market-price"></p><div class="controls"><button id="market-buy">Buy selected item</button><button id="market-sell">Sell selected item</button></div></section>
+      <details><summary>Residence</summary><p id="residence-status"></p><button id="residence-claim">Apply for cooperative room</button><p>The room is a personal occupancy right granted for work, not land ownership. The existing locker holds your materials. A new physical life must qualify independently.</p></details>
+      <details id="estate-panel"><summary>Equipment inheritance</summary><p id="estate-status"></p><div class="controls"><button id="will-hero">Name Kael</button><button id="will-rival">Name steward</button><button id="will-clear">Leave estate unclaimed</button></div><p>Record your will at the warehouse. A surviving named resident receives your equipment once; ordinary gear never follows the soul automatically.</p></details>
+      <details><summary>Activity skills</summary><ul id="skill-list"></ul><p>Practice is counted for this body on this timeline; learned spells follow the soul.</p></details>
+      <section aria-label="Equipment and crafting">
+        <label>Recipe <select id="equipment-recipe"></select></label>
+        <p id="equipment-recipe-info"></p>
+        <label>Owned equipment <select id="tool-selection"></select></label>
+        <p id="tool-status"></p><p id="arrow-count"></p><button id="make-arrows">Craft four arrows</button>
+        <div class="controls">
+          <button id="tool-make">Make drawknife</button>
+          <button id="tool-equip">Equip drawknife</button>
+          <button id="tool-store">Store drawknife</button>
+          <button id="tool-retrieve">Retrieve drawknife</button>
+          <button id="tool-repair">Repair drawknife</button>
+        </div>
+      </section>
+      <p>Map: timber stand at 8, 6 · warehouse and bench at 9, 6 · quarry at 11, 6.</p>
+    </details>
+    <details><summary>Settlement family register</summary>
+      <label>Resident <select id="lineage-resident"></select></label>
+      <ul id="lineage-details" aria-live="polite"></ul>
+    </details>
+    <details><summary>Local residents</summary><p id="household" hidden></p><ul id="residents"></ul></details>
     <details><summary>Previous lives</summary><ol id="lives"></ol></details>
     <details><summary>Timeline history</summary><ol id="history"></ol></details>
+    </div>
   </main>
   <script type="module" src="/apps/game/main.ts"></script>
+  <script type="module" src="/apps/game/offline.ts"></script>
 </body>
 </html>

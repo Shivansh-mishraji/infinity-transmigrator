@@ -1,0 +1,126 @@
+import {expect,test} from './offline-fixture.ts';
+test.use({compact:true,hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+test('default adventure layout uses actual touch, nearby work and accessible menus',async({page},info)=>{
+ await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
+ await expect(page.locator('body')).toHaveClass(/adventure-layout/);
+ await expect(page.locator('#map')).toBeVisible();await expect(page.locator('#settlement-inventory')).not.toBeVisible();
+ await page.getByRole('button',{name:'Walk south'}).tap();
+ await expect(page.locator('#location')).toContainText('Position 9, 7');
+ await page.locator('#near-farm').tap();await expect(page.locator('#status')).toContainText('Day 3');
+ await page.getByRole('button',{name:'Walk north'}).tap();
+ await page.getByRole('button',{name:'Walk west'}).tap();
+ await page.locator('#near-gather').tap();
+ await page.locator('#open-pack').tap();await expect(page.locator('#game-drawer')).toBeVisible();
+ await expect(page.locator('#item-info')).toContainText('Pack 1');
+ await page.locator('#drawer-close').tap();await expect(page.locator('#game-drawer')).not.toBeVisible();
+ await page.locator('#open-journal').tap();await expect(page.locator('#tutorial-progress')).toBeVisible();
+ await page.locator('#drawer-close').tap();
+ await page.locator('#open-journey').tap();await page.getByRole('button',{name:'Save',exact:true}).tap();
+ await expect(page.locator('#drawer-notice')).toContainText('Journey saved');
+ await page.locator('#drawer-close').tap();
+ const geometry=await page.evaluate(()=>{
+  const map=document.querySelector('#map')!.getBoundingClientRect(),pad=document.querySelector('#directions')!.getBoundingClientRect(),nav=document.querySelector('#game-menu')!.getBoundingClientRect();
+  return {horizontal:document.documentElement.scrollWidth<=innerWidth,separated:pad.top>=map.bottom,controlsOnScreen:pad.bottom<=innerHeight,menuOnScreen:nav.bottom<=innerHeight+1};
+ });
+ expect(geometry.horizontal).toBe(true);expect(geometry.separated).toBe(true);expect(geometry.controlsOnScreen).toBe(true);expect(geometry.menuOnScreen).toBe(true);
+ await page.screenshot({path:info.outputPath('adventure-mobile.png')});
+ await page.reload();await expect(page.locator('#status')).toContainText('Day 4');await expect(page.locator('#location')).toContainText('Position 8, 6');
+});
+test('landscape touch movement and pause preserve the game view',async({page},info)=>{
+ await page.setViewportSize({width:844,height:390});await page.goto('/');
+ await expect(page.locator('#notice')).toContainText('New journey');
+ await page.getByRole('button',{name:'Walk east'}).tap();
+ await expect(page.locator('#location')).toContainText('Position 10, 6');
+ await page.locator('#open-journey').tap();await page.locator('#tab-settings').tap();
+ await expect(page.getByText('Enable local audio',{exact:true})).toBeVisible();
+ await page.locator('#drawer-close').tap();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('adventure-landscape.png')});
+});
+
+test('touch adventure: defeat husk, learn ward, resolve Archive and explore all three endings',async({page},info)=>{
+ test.setTimeout(120000);
+ await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
+ const open=async(tab:string)=>{await page.locator('#open-'+tab).tap();await expect(page.locator('#game-drawer')).toBeVisible();};
+ const close=async()=>{await page.locator('#drawer-close').tap();await expect(page.locator('#game-drawer')).not.toBeVisible();};
+ const walk=async(dir:string,x:number,y:number)=>{await page.getByRole('button',{name:'Walk '+dir}).tap();await expect(page.locator('#location')).toContainText(`Position ${x}, ${y}.`);};
+ const near=async(id:string)=>{await page.locator('#near-'+id).tap();};
+ await open('journey');await page.getByRole('button',{name:'Train 30 days'}).tap();await expect(page.locator('#status')).toContainText('Day 30');await close();
+ await walk('north',9,5);for(let x=10;x<=15;x++)await walk('east',x,5);await walk('south',15,6);
+ await near('woods-enter');await expect(page.locator('#realm')).toContainText('Alderwake Wood');
+ for(let x=4;x<=6;x++)await walk('east',x,6);
+ await expect(page.locator('#quick-combat')).toContainText('Preparing strike');
+ const attack=page.locator('#quick-attack');
+ const cdp=await page.context().newCDPSession(page);await cdp.send('Performance.enable');
+ const before=await cdp.send('Performance.getMetrics');const start=performance.now();
+ const frames=page.evaluate(async()=>{
+  const samples:number[]=[];let previous=0;
+  await new Promise<void>(resolve=>{function step(now:number){if(previous)samples.push(now-previous);previous=now;if(samples.length>=90)resolve();else requestAnimationFrame(step);}requestAnimationFrame(step);});
+  const sorted=[...samples].sort((a,b)=>a-b);
+  return {meanMs:samples.reduce((a,b)=>a+b,0)/samples.length,p95Ms:sorted[Math.floor(sorted.length*.95)],maxMs:Math.max(...samples),samples:samples.length};
+ });
+ for(const hp of [9,4,0]){await attack.tap();await expect(page.locator('#quick-combat')).toContainText('Bramble husk '+hp+'/14');}
+ const activeFrames=await frames;const after=await cdp.send('Performance.getMetrics');await cdp.detach();
+ const metric=(set:{metrics:{name:string;value:number}[]},name:string)=>set.metrics.find(x=>x.name===name)?.value??null;
+ const bTask=metric(before,'TaskDuration'),aTask=metric(after,'TaskDuration');
+ const {writeFile,mkdir}=await import('node:fs/promises');const {dirname}=await import('node:path');
+ const report=info.outputPath('active-performance.json');await mkdir(dirname(report),{recursive:true});
+ await writeFile(report,JSON.stringify({environment:'Hosted Chromium mobile/touch emulation; not physical hardware; CDP task duration is renderer task time, not total CPU utilization',viewport:page.viewportSize(),project:info.project.name,wallMs:performance.now()-start,activeFrames,rendererTaskSeconds:bTask===null||aTask===null?null:aTask-bTask,jsHeapBytes:metric(after,'JSHeapUsedSize')},null,2)+'\n');
+ await near('woods-loot');for(let x=5;x>=3;x--)await walk('west',x,6);await near('woods-leave');
+ await walk('north',15,5);for(let x=14;x>=9;x--)await walk('west',x,5);
+ await near('woods-report');await near('woods-learn');await expect(page.locator('#history')).toContainText('Kael taught the Vesper Ward');
+ for(let x=10;x<=15;x++)await walk('east',x,5);await walk('south',15,6);await near('woods-enter');
+ await page.locator('#quick-spell').selectOption('ward');await page.locator('#quick-cast').tap();await expect(page.locator('#quick-combat')).toContainText('Mana 4/8');
+ for(let x=4;x<=15;x++)await walk('east',x,6);await near('archive-enter');await expect(page.locator('#realm')).toContainText('Forgotten Archive');
+ await walk('north',2,5);await walk('north',2,4);await near('archive-read');
+ await walk('south',2,5);await walk('south',2,6);for(let x=3;x<=5;x++)await walk('east',x,6);await near('archive-unseal');
+ for(let x=6;x<=7;x++)await walk('east',x,6);for(let y=5;y>=3;y--)await walk('north',7,y);await near('archive-study');
+ await walk('east',8,3);await walk('east',9,3);await walk('south',9,4);await near('archive-attune');
+ await expect(page.locator('#quick-objective')).toContainText('Hollow Archivist');
+ await walk('north',9,3);for(let x=10;x<=14;x++)await walk('east',x,3);await near('archive-pacify');
+ await expect(page.locator('#quick-combat')).toContainText('Hollow Archivist Pacified');
+ await walk('east',15,3);for(let y=4;y<=7;y++)await walk('south',15,y);await near('archive-claim');
+ await expect(page.locator('#quick-objective')).toContainText('Return to the village pool');
+ await page.screenshot({path:info.outputPath('adventure-archive-touch.png')});
+ for(let y=6;y>=3;y--)await walk('north',15,y);for(let x=14;x>=7;x--)await walk('west',x,3);for(let y=4;y<=6;y++)await walk('south',7,y);for(let x=6;x>=2;x--)await walk('west',x,6);
+ await near('archive-leave');for(let x=14;x>=3;x--)await walk('west',x,6);await near('woods-leave');
+ await walk('north',15,5);for(let x=14;x>=9;x--)await walk('west',x,5);
+ const fork=async()=>{await open('journey');await page.getByRole('button',{name:'Fork'}).tap();await expect(page.locator('#branch')).not.toHaveValue('root');await close();};
+ const root=async()=>{await open('journey');await page.locator('#branch').selectOption('root');await page.getByRole('button',{name:'Enter',exact:true}).tap();await expect(page.locator('#branch')).toHaveValue('root');await close();};
+ const aftermath=async(summary:RegExp)=>{await open('journey');await page.getByRole('button',{name:'Wait 90 days'}).tap();await close();await open('journal');await expect(page.locator('#journal-aftermath')).toContainText(summary);await close();};
+ await fork();await near('archive-reveal');await expect(page.locator('#quick-objective')).toContainText('Kael safeguards');await aftermath(/witness-history lesson/);
+ await root();await fork();await near('archive-institution');await expect(page.locator('#quick-objective')).toContainText('public archive');await aftermath(/public witness collection/);
+ await root();await near('archive-private');await expect(page.locator('#quick-objective')).toContainText('remains yours');await aftermath(/undisclosed/);
+ await walk('south',9,6);await walk('south',9,7);await near('farm');
+ await expect(page.locator('#farm-status')).toContainText('Your farm wages 2');
+ await page.reload();await expect(page.locator('#quick-objective')).toContainText('remains yours');
+});
+
+test('touch archery uses the compact aiming controls, committed ammunition and a visible projectile',async({page},info)=>{
+ test.setTimeout(90000);
+ await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
+ const walk=async(dir:string,x:number,y:number)=>{await page.getByRole('button',{name:'Walk '+dir}).tap();await expect(page.locator('#location')).toContainText(`Position ${x}, ${y}.`);};
+ const pack=async()=>{await page.locator('#open-pack').tap();await expect(page.locator('#settlement-inventory')).toBeVisible();};
+ const close=async()=>{await page.locator('#drawer-close').tap();await expect(page.locator('#game-drawer')).not.toBeVisible();};
+ await walk('west',8,6);
+ for(let i=1;i<=4;i++){await page.locator('#near-gather').tap();await expect(page.locator('#item-info')).toContainText('Pack '+i);}
+ await walk('east',9,6);await pack();await page.getByRole('button',{name:'Make timber brace'}).tap();
+ await expect(page.locator('#item-info')).toContainText('Pack 2');await page.locator('#equipment-recipe').selectOption('bow');
+ await page.getByRole('button',{name:'Make hunting bow'}).tap();await expect(page.locator('#tool-status')).toContainText('Condition 5 / 5');
+ await page.getByRole('button',{name:'Equip hunting bow'}).tap();await expect(page.locator('#tool-status')).toContainText('Equipped');await close();
+ await walk('east',10,6);await walk('east',11,6);await page.locator('#near-gather').tap();await expect(page.locator('#item-info')).toContainText('Pack 1');
+ await walk('west',10,6);await walk('west',9,6);await pack();await page.getByRole('button',{name:'Craft four arrows'}).tap();await expect(page.locator('#arrow-count')).toContainText('4/24');await close();
+ await walk('north',9,5);for(let x=10;x<=15;x++)await walk('east',x,5);await walk('south',15,6);await page.locator('#near-woods-enter').tap();
+ await expect(page.locator('#quick-combat')).toContainText('Arrows 4');
+ await page.locator('#quick-aim').selectOption('east');await page.locator('#quick-attack').tap();
+ await expect(page.locator('#quick-combat')).toContainText('Arrows 3');
+ await expect(page.locator('#map')).toHaveAttribute('data-projectile','in-flight',{timeout:3000});
+ const projectile=await page.locator('#map').evaluate((canvas:HTMLCanvasElement)=>{
+  const pixels=canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height).data;
+  let count=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]===253&&pixels[i+1]===242&&pixels[i+2]===210)count++;
+  return count;
+ });
+ expect(projectile).toBeGreaterThan(0);
+ await page.screenshot({path:info.outputPath('adventure-archery-touch.png')});
+ await page.reload();await expect(page.locator('#quick-combat')).toContainText('Arrows 3');
+});

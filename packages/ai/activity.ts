@@ -1,3 +1,5 @@
+import type { Wage } from '../resources/granary.ts';
+import { provisionChange } from '../resources/inventory.ts';
 import { z } from 'zod';
 import { draw } from '../souls/index.ts';
 
@@ -21,13 +23,13 @@ export function initialActivity(seed: number, id: string): Activity {
   return { provisions: 2, fatigue: 0, discipline: traits % 5, thrift: (traits >>> 8) % 5 };
 }
 
-export function tickActivity(character: Character, day: number, seed: number, conditions: Conditions) {
+export function tickActivity(character: Character, day: number, seed: number, conditions: Conditions, funding?: Wage) {
   const needs = character.activity;
   const wage = conditions === 'crisis' ? 2 : 3;
   const tuition = conditions === 'accord' ? 1 : 2;
   const candidates = [
     { action: 'recover', score: needs.fatigue * 2 - 30 },
-    { action: 'work', score: needs.fatigue <= 78 && needs.provisions < 12
+    { action: 'work', score: needs.fatigue <= 78 && needs.provisions < 12 && (funding?.available() ?? wage) > 0
       ? 70 - 7 * needs.provisions - needs.fatigue + 3 * needs.thrift : -Infinity },
     { action: 'train', score: needs.provisions >= tuition && needs.fatigue <= 66
       ? 42 + 5 * needs.discipline - needs.fatigue : -Infinity },
@@ -39,11 +41,12 @@ export function tickActivity(character: Character, day: number, seed: number, co
       needs.fatigue = Math.max(0, needs.fatigue - 45);
       break;
     case 'work':
-      needs.provisions = Math.min(12, needs.provisions + wage);
+      if (funding) funding.pay(needs, wage);
+      else provisionChange(needs, Math.min(12 - needs.provisions, wage));
       needs.fatigue += 22;
       break;
     case 'train':
-      needs.provisions -= tuition;
+      provisionChange(needs, -tuition);
       needs.fatigue += 34;
       character.skill += 6 + draw(seed, `npc-training:${character.id}:${day}`) % 5;
       break;

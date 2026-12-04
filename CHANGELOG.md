@@ -1,5 +1,11 @@
 # Changelog
 
+## Checkpoints 05 and 06
+
+- Added directional social ties, durable memories, disputes, shared work, mentorship and relationship-aware dialogue.
+- Added shared households, adoption, guardian succession, dependent upbringing and adult contributions.
+- Added save transitions through v5, social and household UI, and fork isolation coverage.
+
 ## Checkpoint 04
 
 - Replaced automatic NPC skill gains with resource-constrained work, training and recovery.

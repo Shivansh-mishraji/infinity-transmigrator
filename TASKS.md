@@ -113,7 +113,7 @@ Partial delivery and the next implementation task are tracked in staging order i
 - [REQ-03-027](PROJECT_SPEC.md#L119) Demonstrate **Divine ascension** in the applicable non-negotiable product requirements flow and record the observed result.
 - [REQ-03-028](PROJECT_SPEC.md#L120) Demonstrate **War of Gods** in the applicable non-negotiable product requirements flow and record the observed result.
 - [REQ-03-029](PROJECT_SPEC.md#L121) Demonstrate **Post-apocalypse and post-war gameplay** in the applicable non-negotiable product requirements flow and record the observed result.
-- [REQ-03-030](PROJECT_SPEC.md#L123) Verify and record that the delivered work satisfies this rule. The game must not require mandatory paid APIs, subscriptions or purchases to access its core gameplay.
+- [REQ-03-030](PROJECT_SPEC.md#L123) Verify and record that the delivered work satisfies this rule. The game must not require mandatory paid APIs, subscriptions or purchases to access its core gameplay. The owner-approved [OFFLINE_FIRST_ARCHITECTURE.md](OFFLINE_FIRST_ARCHITECTURE.md) is a binding extension of this specification for all seven realms and release gates: complete installed gameplay must run locally without mandatory networking, authentication, remote assets or recurring cloud infrastructure.
 - [REQ-03-031](PROJECT_SPEC.md#L125) Verify and record that the delivered work satisfies this rule. Use open-source technologies and legally distributable assets wherever practical.
 
 ## 4. Core game philosophy
@@ -1342,3 +1342,89 @@ Partial delivery and the next implementation task are tracked in staging order i
 | REQ-11-041, REQ-11-044 | Fourteen authored occupations and biographies. Inactive-realm NPC surpasses a stationary player in conditioning | Full casts and comparative progression beyond conditioning |
 | REQ-11-007, REQ-11-046 | A resident greeting recalls aid only in the timeline that contains it | Durable personal memories and authored dialogue branches |
 | §21 | v1 and v2 state migrate to v3, preserving progression. Save validation rejects future NPC decisions | Incremental saves and release-scale data coverage |
+
+## Checkpoint 05 verification overlay
+
+| Requirement | Verified progress | Remaining acceptance |
+| --- | --- | --- |
+| REQ-10-020, REQ-10-021, REQ-11-006, REQ-11-007 | Directional ties and bounded causal memories persist in saves and diverge after a fork | Wider social graph and relationships for former bodies |
+| REQ-11-022, REQ-11-023, REQ-11-028, REQ-11-031, REQ-11-046 | Shared work, disputes, knowledge transfer, mentoring, and relation-aware greetings | Wider cooperative opportunities, authored dialogue and formal disciple networks |
+| REQ-11-029, REQ-11-030 | Compatible residents can establish a shared household that changes work yields | Membership changes, children, parentage, and inheritance |
+| §21 | Replays v3 interventions into v4 relationships and rejects fabricated memory references | Incremental saves and release-scale validation |
+
+## Checkpoint 06 verification overlay
+
+| Requirement | Verified progress | Remaining acceptance |
+| --- | --- | --- |
+| REQ-11-029, REQ-11-030 | Timeline-local adoption, upkeep, guardian succession, adulthood and contributions | Independent adulthood, biological lineage, and household succession |
+| §§10 and 21 | Older household records retain formation. Admission and guardian history survive serialization and fork independently | Generalized resident identities and larger population saves |
+
+## Checkpoint 07 verification overlay
+
+| Requirement | Verified increment | Remaining acceptance |
+| --- | --- | --- |
+| REQ-10-001, REQ-10-004, REQ-10-005, REQ-10-023, REQ-10-027 | Promoted residents have stable adoption-derived identity and physical identity, birth day, realm-specific lifespan, education-based work, independence and causal death | General resident roster, professions and travel |
+| REQ-11-022, REQ-11-023, REQ-11-024, REQ-11-030 | Guardian-funded education and adult activity. Work continues after guardian death and household separation | Multiple generations, inheritance and asset ownership |
+| REQ-09-033 | Former bodies act on the departure timeline and freeze at death while preserving soul isolation | Autonomous former-body long-term goals, social ties and travel |
+| §21 | v5 migration preserves childhood identity; v6 export, validation and replay verified | Full economic and ancestry records |
+
+## Checkpoint 08 verification overlay
+
+| Requirement | Verified increment | Remaining acceptance |
+| --- | --- | --- |
+| REQ-10-001, REQ-10-004, REQ-10-028 | Event identities, validated chronological parenthood, separate adoptive care, and deterministic fictional inheritance | Full species rules, injuries, reproduction choices and health |
+| REQ-11-029, REQ-11-030, REQ-11-040 | Resource-constrained births, childhood provisioning and education, maturation, annual work and death records | Multiple persistent households and wider social networks |
+| §21 | v6 migration, invalid lineage rejection and duplicate estate-event rejection | Inventory-wide conservation and complete estates |
+| §27 | Supported populations persisted through 1,000 years for one seed and 500 years for another | Hardware scaling, regional variety, archive compaction |
+
+## Checkpoint 09 verification overlay
+
+| Requirement | Verified increment | Remaining acceptance |
+| --- | --- | --- |
+| Resource ownership and inventory | Physical-life pack and warehouse lockers, site-owned deposits, finite balance transfers, mass capacity, branch isolation and causal replay | Equipment, unique items and general ownership |
+| Gathering and crafting | Walk to marked sites, spend time gathering, deposit/withdraw, process timber into a mass-conserving brace | Tools, materials science, recipes with reservations, world-specific activities |
+| Household economy and succession | Checked provision debits, credits and paired estate moves preserve existing quantities at migration | Finite wage reserves, unified settlement stock, asset ownership and markets |
+| Persistence | v7 migration, inventory replay and corruption/duplication checks run against the existing transactional save layer | Expanded authoritative histories for NPC wages and production |
+
+## Checkpoint 10 vertical production
+
+[Arcane release backlog](ARCANE_BACKLOG.md) · [Future realm order](FUTURE_REALMS.md)
+
+- Arcane §4 and §23 browser milestone: manifest-limited destination list, old realm save preservation and local reincarnation verified.
+- Arcane §§10–14 and §§19–20 village milestone: Vesper terrain, contextual farm work and Arcane wage accounting verified. Tool, trade and production chain acceptance remain open.
+- §21 persistence: v9 migration retains former inventories and other realms. Legacy Arcane positions blocked by the authored geometry resolve to spawn.
+
+## Checkpoints 11–12 Arcane verification
+
+- Inventory, equipment and gathering: one finite-material recipe, unique body-owned tool, mass, storage, equipment, wear and repair verified. Generic jobs, external ownership and estates remain open.
+- Exploration and combat: connected Alderwake map, persistent resources, fixed-step melee, guard, retreat, health recovery and reincarnation from lethal damage verified.
+- Story: one recoverable archive seal and causal report affects Kael's accord trust. More authored arcs and quest outcomes remain open.
+
+## First Adventure checkpoint traceability
+
+- [Story, alternate outcomes and causality](PROJECT_SPEC.md#L469): Archive journey verified at 05806b1d; larger original storyline open.
+- [Combat](PROJECT_SPEC.md#L783) and [progression](PROJECT_SPEC.md#L754): three enemy profiles, boss behavior, Ember Bolt and conventional gear tested; broader disciplines and ranged combat open.
+- [Economy](PROJECT_SPEC.md#L867): finite cooperative wallet, wages and trading candidate; verify atomic ledger and offline browser journey before marking delivered.
+- [Exploration](PROJECT_SPEC.md#L900): Archive and return path verified; wider regional content and environmental polish open.
+- [Persistence](PROJECT_SPEC.md#L1050): v14 migration verified; v15 candidate requires checks.
+- [UI](PROJECT_SPEC.md#L1103) and [assets/audio](PROJECT_SPEC.md#L1145): original pixel-style visual/audio candidate; finished assets, tutorials and release usability require further playtesting.
+- [Testing](PROJECT_SPEC.md#L1235) and [definition of done](PROJECT_SPEC.md#L1394): all gates remain open until actual complete acceptance; hosted Archive evidence 47266484760.
+
+## First Adventure release gate traceability
+
+- Ranged combat/ammunition: verified 47269491705; physical bow, wall collision, finite flight and conserved ammunition. Broader aiming/playtesting open.
+- Activity progression: farming, crafting and archery have measurable effects. Other named skills remain to implement; physical conditioning remains existing training.
+- Character creation: body appearance and four backgrounds candidate; preserve all migrations and verify in both browser projects.
+- Narrative consequences: delayed branch-specific legacy event candidate. Full institutional/education systems remain open.
+- Residence: work-linked personal lawful occupancy and faster rest candidate; no generalized deeds or subsequent property transfer.
+- Tutorials/navigation: contextual skippable guidance and discovered regions; full interactive onboarding open.
+- Performance: hosted UI timing and engine throughput candidate; not physical-device profiling.
+- Release: keep all final gates open until verification and manual player quality checks; no RC tag or main merge.
+
+- Verified a47533d7 character profile/room/delayed outcomes and production profiling (72 Node/45 Chromium). Expanded skills and 14 action-tracking lessons candidate: validate physical action effects, legacy replay, tutorial persistence, offline browser suite. Preserve pending manual visual/audio and physical-device gates. RC1 not approved. Android toolchain evaluation recorded in ANDROID_PREPARATION.md.
+
+
+## First Adventure mobile polish — verified PC checkpoint
+
+Commit `7529d06db4cd5dd9c5b7d7d2ddf0f7b220a5ede5`, hosted run 47274294116: 75 Node cases on Node 22/24 and 55 Chromium cases passed; production build and package verified. All 102 source files match recovered Git bundle; all seven asset manifest hashes independently match. Branch `checkpoints/first-adventure-polish` preserves the exact source. Original 47 browser cases use the retained expanded interface; eight new cases exercise the default mobile layout in online and offline projects: touch navigation/menu, complete adventure and three timeline-specific outcomes with 90-day aftermath, archery and visible projectile. Save schema v18 unchanged. Local Git DNS, offline npm dependency cache and local GUI access remain blocked. No manual graphical or physical device claim. No RC1 approval yet.
+Next: owner manual acceptance, accessibility/audio review, physical phone test, any resulting fixes. Generalized property, mentorship and other kingdom expansion remain deferred; no other realm work. Native Android wrapper candidate must pass separate build and runtime device checks.

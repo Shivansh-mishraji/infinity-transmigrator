@@ -2,3 +2,8 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+
+/android/.gradle/
+/android/local.properties
+/android/app/build/
+/android/build/
