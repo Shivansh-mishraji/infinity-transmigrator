@@ -113,7 +113,7 @@ Partial delivery and the next implementation task are tracked in staging order i
 - [REQ-03-027](PROJECT_SPEC.md#L119) Demonstrate **Divine ascension** in the applicable non-negotiable product requirements flow and record the observed result.
 - [REQ-03-028](PROJECT_SPEC.md#L120) Demonstrate **War of Gods** in the applicable non-negotiable product requirements flow and record the observed result.
 - [REQ-03-029](PROJECT_SPEC.md#L121) Demonstrate **Post-apocalypse and post-war gameplay** in the applicable non-negotiable product requirements flow and record the observed result.
-- [REQ-03-030](PROJECT_SPEC.md#L123) Verify and record that the delivered work satisfies this rule. The game must not require mandatory paid APIs, subscriptions or purchases to access its core gameplay.
+- [REQ-03-030](PROJECT_SPEC.md#L123) Verify and record that the delivered work satisfies this rule. The game must not require mandatory paid APIs, subscriptions or purchases to access its core gameplay. The owner-approved [OFFLINE_FIRST_ARCHITECTURE.md](OFFLINE_FIRST_ARCHITECTURE.md) is a binding extension of this specification for all seven realms and release gates: complete installed gameplay must run locally without mandatory networking, authentication, remote assets or recurring cloud infrastructure.
 - [REQ-03-031](PROJECT_SPEC.md#L125) Verify and record that the delivered work satisfies this rule. Use open-source technologies and legally distributable assets wherever practical.
 
 ## 4. Core game philosophy
