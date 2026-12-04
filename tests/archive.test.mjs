@@ -54,8 +54,12 @@ test('archive sentinel and wisp have distinct range and Ember Bolt spends mana a
  assert.equal(castEmber(d,p,false,10),false);assert.equal(castEmber(d,p,true,0),false);
  assert.equal(castEmber(d,p,true,10),true);assert.equal(p.magic.mana,5);assert.equal(castEmber(d,p,true,10),false);
  stepArchive(d,p,10,basicGear);const hit=stepArchive(d,p,10,basicGear);assert.equal(d.enemies.sentinel.health,3);assert.deepEqual(hit.defeated,[]);
- const q=initialFighter();d.position={x:9,y:6};d.enemies.wisp.x=9;d.enemies.wisp.y=8;
+ const q=initialFighter();d.position={x:9,y:7};d.enemies.wisp.x=9;d.enemies.wisp.y=8;
  assert.equal(castEmber(d,q,true,10),true);stepArchive(d,q,10,basicGear);assert.ok(stepArchive(d,q,10,basicGear).defeated.includes('wisp'));
+ const miss=initialArchive(),caster=initialFighter();miss.sealed=true;miss.position={x:7,y:7};
+ assert.equal(castEmber(miss,caster,true,10),true);miss.position={x:6,y:7};
+ stepArchive(miss,caster,10,basicGear);stepArchive(miss,caster,10,basicGear);
+ assert.equal(miss.enemies.sentinel.health,9);assert.equal(caster.magic.mana,5);
 });
 test('Hollow Archivist has a faster close-range second phase and can be defeated by melee',()=>{
  const d=initialArchive(),p=initialFighter();d.sealed=true;d.document=true;d.rune=true;d.position={x:13,y:2};
