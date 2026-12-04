@@ -1,5 +1,5 @@
 // Original synthesized local motifs and feedback. Nothing is downloaded.
-type Scene='menu'|'village'|'woodland'|'archive'|'boss'|'resolution';
+export type Scene='menu'|'village'|'woodland'|'archive'|'boss'|'resolution';
 type Effect='step'|'work'|'attack'|'guard'|'spell'|'hurt'|'notice'|'bow'|'impact'|'heal'|'rune';
 const motifs:Record<Scene,number[]>={menu:[196,247,294,392,294,247,220,196],village:[220,277,330,277,247,294,330,247],woodland:[196,233,294,233,174,220,261,220],archive:[147,175,220,196,131,156,196,175],boss:[146,146,175,155,146,196,155,130],resolution:[262,330,392,523,440,392,330,262]};
 const chords:Record<Scene,number[]>={menu:[196,220],village:[110,123.5],woodland:[98,87],archive:[73.5,65.5],boss:[73,65],resolution:[131,110]};
@@ -8,6 +8,7 @@ let enabled=false,scene:Scene='village',beat=0;
 const checkbox=document.querySelector<HTMLInputElement>('#audio-enabled')!;
 const music=document.querySelector<HTMLInputElement>('#music-volume')!;
 const effects=document.querySelector<HTMLInputElement>('#effects-volume')!;
+for(const input of [music,effects]){const value=localStorage.getItem('infinity-'+input.id);if(value!==null&&Number.isFinite(Number(value)))input.value=String(Math.min(100,Math.max(0,Number(value))));input.addEventListener('change',()=>localStorage.setItem('infinity-'+input.id,input.value));}
 function levels(){if(musicBus)musicBus.gain.value=Number(music.value)/100*.15;if(effectBus)effectBus.gain.value=Number(effects.value)/100*.18;}
 async function enable(){
  if(!checkbox.checked){enabled=false;await context?.suspend();return;}
@@ -24,7 +25,7 @@ function tone(freq:number,duration:number,delay:number,shape:OscillatorType,bus:
  osc.type=shape;osc.frequency.value=freq;gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.02);gain.gain.exponentialRampToValueAtTime(.001,at+duration);
  osc.connect(gain);gain.connect(bus);osc.start(at);osc.stop(at+duration+.02);osc.onended=()=>{osc.disconnect();gain.disconnect();};
 }
-window.setInterval(()=>{if(!enabled||document.hidden)return;const index=beat++%8,n=motifs[scene][index],fast=scene==='boss';tone(n,fast?.26:.64,0,'sine',musicBus,.32);if(fast)tone(n*2,.16,.16,'triangle',musicBus,.12);if(index%4===0){const root=chords[scene][index/4];tone(root,1.25,0,'triangle',musicBus,.23);tone(root*1.5,1.1,.06,'sine',musicBus,.12);}},520);
+window.setInterval(()=>{if(!enabled||document.hidden)return;const index=beat++%8,n=motifs[scene][index],fast=scene==='boss';tone(n,fast ? .26 : .64,0,'sine',musicBus,.32);if(fast)tone(n*2,.16,.16,'triangle',musicBus,.12);if(index%4===0){const root=chords[scene][index/4];tone(root,1.25,0,'triangle',musicBus,.23);tone(root*1.5,1.1,.06,'sine',musicBus,.12);}},520);
 export function audioScene(next:Scene){if(scene!==next){scene=next;beat=0;}}
 export function feedback(effect:Effect){
  if(effect==='step')tone(90,.07,0,'triangle',effectBus,.3);

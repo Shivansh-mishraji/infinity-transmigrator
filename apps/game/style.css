@@ -95,3 +95,17 @@ input:not([type=file]):not([type=checkbox]):not([type=range]){max-width:12rem;ba
 @media(prefers-reduced-motion:reduce){button:not(:disabled):active{transform:none;}}
 
 #combat-feedback{font-size:.79rem;line-height:1.2;color:#f4d49b;margin:0;padding:.15rem .3rem;background:#263c32;border-left:2px solid #d5b477}.adventure-layout #combat-feedback{min-width:0}@media(min-width:780px),(orientation:landscape) and (max-height:530px){.adventure-layout #combat-feedback{grid-column:2}}
+
+@media(orientation:landscape) and (max-height:530px){
+ .adventure-layout header .title{display:none}
+ .adventure-layout header{grid-template-columns:1fr auto;}
+ .adventure-layout #realm{font-size:1.05rem;}
+ .adventure-layout #realm-play{grid-template-columns:minmax(0,1fr) minmax(290px,41%);}
+ .adventure-layout #map{max-height:57dvh;grid-row:3/9;}
+ .adventure-layout #action-deck{flex-direction:row;align-items:center;gap:4px;}
+ .adventure-layout #directions{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:3px;}
+ .adventure-layout #directions button{width:44px;}
+ .adventure-layout #quick-actions{gap:3px;grid-template-columns:repeat(2,minmax(57px,1fr));}
+ .adventure-layout #context-actions button{min-height:44px;}
+ .adventure-layout #game-menu{margin-top:.15rem;}
+}

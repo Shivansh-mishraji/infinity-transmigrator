@@ -1,6 +1,6 @@
 import {type Kind} from '../../packages/combat/equipment.ts';
 import {type Profile} from '../../packages/souls/profile.ts';
-import {archiveTerrain,archiveGate,archiveEntrance,sealDoor,runeDoor,secretDoor,inscription,library,rune,secret,discovery,enemyIds,livingEnemy,trapTile,type Archive} from '../../packages/combat/archive.ts';
+import {archiveTerrain,archiveGate,archiveEntrance,sealDoor,runeDoor,secretDoor,inscription,library,rune,secret,discovery,enemyIds,livingEnemy,trapTile,archiveWalkable,type Archive} from '../../packages/combat/archive.ts';
 import {balmPatch,villageGate,woodlandGate,woodlandTerrain,type Woodland,type Fighter} from '../../packages/combat/woodland.ts';
 import {deposits,facility} from '../../packages/resources/inventory.ts';
 import {farm,meeting,realmTerrain} from '../../content/worlds/terrain.ts';
@@ -30,7 +30,7 @@ const spriteColors:Record<string,Record<string,string>>={
 const animation=new WeakMap<HTMLCanvasElement,{x:number;y:number;region:string;health:number;frame?:number;enemies:Record<string,number>}>();
 const terrainLayers=new Map<string,HTMLCanvasElement>();
 export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,position:Point,hostPresent:boolean,adult:boolean,woods?:Woodland,archive?:Archive,fighter?:Fighter,profile?:Profile,weapon?:Kind,shield=false,armor=false){
- const context=canvas.getContext('2d');if(!context)return;let ctx=context;
+ const context=canvas.getContext('2d');if(!context)return;const displayContext:CanvasRenderingContext2D=context;let ctx=displayContext;
  const region=archive?'archive':woods?'woodland':world;
  const old=animation.get(canvas);if(old?.frame!==undefined)cancelAnimationFrame(old.frame);
  const palette=profile?{...personPalette,s:{light:'#f4d9b4',warm:'#eac69a',brown:'#b98558',deep:'#795037'}[profile.skin],h:{chestnut:'#634c38',black:'#24252b',silver:'#bbc2c6',copper:'#b96f43'}[profile.hairColor],c:{moss:'#5eaa91',indigo:'#777cbe',ochre:'#ba8f4f'}[profile.clothing]}:personPalette;
@@ -85,7 +85,7 @@ export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,posit
  }
  function paint(t:number){
   let layer=terrainLayers.get(region);
-  if(!layer){layer=document.createElement('canvas');layer.width=canvas.width;layer.height=canvas.height;const cache=layer.getContext('2d');if(cache){ctx=cache;terrainPaint();ctx=context;terrainLayers.set(region,layer);}else{terrainPaint();layer=undefined;}}
+  if(!layer){layer=document.createElement('canvas');layer.width=canvas.width;layer.height=canvas.height;const cache=layer.getContext('2d');if(cache){ctx=cache;terrainPaint();ctx=displayContext;terrainLayers.set(region,layer);}else{terrainPaint();layer=undefined;}}
   if(layer)ctx.drawImage(layer,0,0);
   if(archive){
    for(const [p,open] of [[sealDoor,archive.sealed],[runeDoor,archive.rune],[secretDoor,archive.secret]] as const)if(!open)marker(p,'#a87850','door');
@@ -97,10 +97,10 @@ export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,posit
    marker(discovery,'#dfc17a','chest',Boolean(archive.treasure));label(discovery,'W');
    if(!archive.rune&&!archive.trapSprung){marker(trapTile,'#dc8c70','rune');label(trapTile,'!','#ffb084');}
    for(const id of enemyIds){
-    const e=archive.enemies[id];
+    const e:Archive['enemies'][typeof id]=archive.enemies[id];
     if(!livingEnemy(archive,id)){marker(e,'#61796b','rune',true);continue;}
     const kind=id==='sentinel'?'indexer':id;sprite(e,kind,spriteColors[kind]);
-    if(e.windup){const phase=id==='archivist'&&e.health<=9;ctx.strokeStyle=phase?'#ff7971':'#f4a766';ctx.lineWidth=2;ctx.strokeRect(e.x*tile+2,e.y*tile+2,28,28);const reach=phase||id==='sentinel'?1:2;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])for(let i=1;i<=reach;i++){const x=e.x+dx*i,y=e.y+dy*i;if(archiveTerrain[y]?.[x]!=='.')break;rect(x*tile+3,y*tile+3,26,26,'#ff99652a');}}
+    if(e.windup){const phase=id==='archivist'&&e.health<=9;ctx.strokeStyle=phase?'#ff7971':'#f4a766';ctx.lineWidth=2;ctx.strokeRect(e.x*tile+2,e.y*tile+2,28,28);const reach=phase||id==='sentinel'?1:2;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])for(let i=1;i<=reach;i++){const x=e.x+dx*i,y=e.y+dy*i;if(!archiveWalkable(archive,x,y))break;rect(x*tile+3,y*tile+3,26,26,'#ff99652a');}}
     rect(e.x*tile+5,e.y*tile+30,22,2,'#18242b');rect(e.x*tile+5,e.y*tile+30,22*e.health/(id==='archivist'?18:id==='sentinel'?9:6),2,'#d58d69');
    }
   }else if(woods){
@@ -136,7 +136,7 @@ export function drawMap(canvas:HTMLCanvasElement,realm:number,world:string,posit
    if(fighter?.projectile?.windup){ctx.strokeStyle='#d3ae79';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x*tile+18,p.y*tile+14,8,-1.4,1.4);ctx.stroke();}
    if(fighter?.swing){ctx.strokeStyle='#edd8a4';ctx.lineWidth=weapon==='club'?5:3;ctx.beginPath();if(weapon==='spear'){ctx.moveTo(px+21,py+17);ctx.lineTo(px+44,py+17);}else ctx.arc(px+16,py+16,15,-1.2,1.2);ctx.stroke();}
   }
-  for(const [id,h] of damage){const p=id==='husk'?woods?.enemy:archive?.enemies[id as keyof typeof archive.enemies];if(!p)continue;ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.strokeStyle='#1b2429';ctx.lineWidth=3;const amount='−'+((old?.enemies[id]??h)-h),x=p.x*tile+16,y=p.y*tile+2-Math.round(t*8);ctx.strokeText(amount,x,y);ctx.fillStyle='#ffd28c';ctx.fillText(amount,x,y);}
+  for(const [id,h] of damage){const p=id==='husk'?woods?.enemy:archive?.enemies[id as keyof Archive['enemies']];if(!p)continue;ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.strokeStyle='#1b2429';ctx.lineWidth=3;const amount='−'+((old?.enemies[id]??h)-h),x=p.x*tile+16,y=p.y*tile+2-Math.round(t*8);ctx.strokeText(amount,x,y);ctx.fillStyle='#ffd28c';ctx.fillText(amount,x,y);}
  }
  if(reduce||(!moving&&!hit&&!healed&&!damage.length)||document.hidden){paint(1);return;}
  const start=performance.now(),duration=160;

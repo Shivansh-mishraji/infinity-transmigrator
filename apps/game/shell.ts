@@ -1,8 +1,9 @@
+import {audioScene,type Scene} from './audio.ts';
 // Presentation only: every shortcut invokes an existing authoritative command handler.
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 export const classicLayout=localStorage.getItem('infinity-layout')==='classic';
 let dialog:HTMLDialogElement|undefined;
-let regions:{woods:boolean;archive:boolean;adult:boolean;bow:boolean}={woods:false,archive:false,adult:true,bow:false};
+let regions:{woods:boolean;archive:boolean;adult:boolean;bow:boolean;scene:Scene;resource?:'timber'|'stone'}={woods:false,archive:false,adult:true,bow:false,scene:'village'};
 let signature='';
 const tabs=['Pack','Journal','People','Journey','Settings'] as const;
 type Tab=typeof tabs[number];
@@ -22,7 +23,7 @@ function selectTab(tab:Tab){
  }
  el('drawer-scroll').scrollTop=0;
 }
-function open(tab:Tab){if(!dialog)return;selectTab(tab);if(!dialog.open)dialog.showModal();}
+function open(tab:Tab){if(!dialog)return;selectTab(tab);if(!dialog.open){dialog.showModal();audioScene('menu');}}
 function moveTo(parent:HTMLElement,...items:(Element|null|undefined)[]){for(const item of items)if(item)parent.append(item);}
 export function initShell(){
  if(classicLayout){
@@ -39,7 +40,7 @@ export function initShell(){
  const settings=Array.from(main.querySelectorAll(':scope > details')).find(x=>x.querySelector('#audio-enabled'));
  const character=Array.from(main.querySelectorAll(':scope > details')).find(x=>x.querySelector('#character-name'));
  const journal=el('quest-journal').parentElement!;
- dialog=document.createElement('dialog');dialog.id='game-drawer';dialog.setAttribute('aria-labelledby','drawer-title');
+ dialog=document.createElement('dialog');dialog.id='game-drawer';dialog.setAttribute('aria-labelledby','drawer-title');dialog.addEventListener('close',()=>audioScene(regions.scene));
  const top=node('div','drawer-header');const heading=node('h2','drawer-title');heading.textContent='Your journey';
  const close=button('drawer-close','Close');close.onclick=()=>dialog?.close();top.append(heading,close);dialog.append(top);
  const nav=node('nav','drawer-tabs');nav.setAttribute('aria-label','Journey menus');
@@ -109,13 +110,15 @@ export function refreshShell(next:typeof regions){
  const candidates=archive?['archive-read','archive-unseal','archive-study','archive-attune','archive-find','archive-pacify','archive-claim','archive-leave']:
  woods?['woods-loot','woods-forage','archive-enter','woods-leave']:
  ['death','farm','gather','talk','help','challenge','woods-report','woods-learn','woods-rest','woods-enter','archive-reveal','archive-private','archive-institution','residence-claim'];
- const available=candidates.filter(ready);
- const key=available.map(id=>id+':'+controls(id).textContent).join('|');
+ const available=candidates.filter(id=>id!=='gather'&&ready(id));
+ const resource=next.resource;
+ const key=available.map(id=>id+':'+controls(id).textContent).join('|')+';resource='+resource+';adult='+adult;
  if(signature!==key){
   signature=key;
   const list=el('context-actions');list.replaceChildren();
+  if(resource){const b=button('near-gather','Gather '+resource);b.onclick=()=>{const choice=el<HTMLSelectElement>('inventory-item');choice.value=resource;choice.dispatchEvent(new Event('change'));if(ready('gather'))click('gather');else combatMessage('Deposit materials or return when the resource is available.');};list.append(b);}
   for(const id of available){const b=button('near-'+id,controls(id).textContent||'Interact');b.onclick=()=>click(id);list.append(b);}
-  if(!available.length){const p=document.createElement('span');p.textContent=adult?'Move closer to an interactive location.':'Open Pause to manage your next life.';list.append(p);}
+  if(!available.length&&!resource){const p=document.createElement('span');p.textContent=adult?'Move closer to an interactive location.':'Open Pause to manage your next life.';list.append(p);}
  }
  text('quick-tip',el('tutorial-panel').hidden?'':el('tutorial-tip').textContent||'');
  el('quick-tip').hidden=el('tutorial-panel').hidden;

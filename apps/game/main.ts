@@ -13,7 +13,7 @@ import { balmPatch, combatStepMs, distance, enemyName, villageGate, woodlandGate
 import { isActiveRealm } from '../../content/worlds/availability.ts';
 import { farm } from '../../content/worlds/terrain.ts';
 import { attackCost,equipment,type Kind } from '../../packages/combat/equipment.ts';
-import { facility, items, mass, definitionOf,toolMass,combatEquipment,canMake, type ToolOperation, packLimitGrams, workSite, type Item, type Operation } from '../../packages/resources/inventory.ts';
+import { deposits, facility, items, mass, definitionOf,toolMass,combatEquipment,canMake, type ToolOperation, packLimitGrams, workSite, type Item, type Operation } from '../../packages/resources/inventory.ts';
 import { names } from '../../packages/families/household.ts';
 import { localGreeting } from '../../packages/ai/dialogue.ts';
 import { occupations } from '../../content/worlds/occupations.ts';
@@ -173,7 +173,8 @@ function render() {
   const archive=instance.archive;
   const inArchive=!body.death&&archive?.visitor===body.number;
   const position = inArchive?archive!.position:inWoods ? woods!.position : instance.position ?? spawn;
-  audioScene(drawerOpen()?'menu':inArchive?(archive&&!archive.pacified&&archive.enemies.archivist.health>0&&position.x>=11&&position.y<=5?'boss':'archive'):inWoods?'woodland':archive?.outcome?'resolution':'village');
+  const scene=inArchive?(archive&&!archive.pacified&&archive.enemies.archivist.health>0&&position.x>=11&&position.y<=5?'boss':'archive'):inWoods?'woodland':archive?.outcome?'resolution':'village';
+  audioScene(drawerOpen()?'menu':scene);
   element<HTMLProgressElement>('health-bar').value=fighter?.health??20;
   element<HTMLProgressElement>('mana-bar').value=fighter?.magic?.mana??8;
   element<HTMLProgressElement>('stamina-bar').value=fighter?.stamina??10;
@@ -407,7 +408,7 @@ function render() {
     return line;
   }));
   drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined,fighter,body.profile,loadout.main?.[1].kind??(loadout.main?'drawknife':undefined),Boolean(loadout.off),Boolean(loadout.body));
-  refreshShell({woods:inWoods,archive:inArchive,adult,bow});
+  refreshShell({woods:inWoods,archive:inArchive,adult,bow,scene,resource:!inWoods&&adult?(same(position,deposits.timber)?'timber':same(position,deposits.stone)?'stone':undefined):undefined});
 }
 
 async function perform(operation: () => Promise<void>) {
@@ -595,8 +596,8 @@ element('directions').onclick = ({ target }) => {
 };
 document.addEventListener('keydown', event => {
   if(drawerOpen())return;
-  if (event.target instanceof HTMLElement && event.target.closest('button,select,input,summary')) return;
-  if(event.code==='Space'&&!element<HTMLButtonElement>('shoot').disabled&&!element('archery').hidden){event.preventDefault();run({type:'shoot',aim:element<HTMLSelectElement>('aim').value as Aim});return;}
+  if (event.target instanceof HTMLElement && event.target.closest('select,input,textarea,summary,[contenteditable=true]')) return;
+  if(event.code==='Space'&&!(event.target instanceof HTMLButtonElement)&&!element<HTMLButtonElement>('shoot').disabled&&!element('archery').hidden){event.preventDefault();run({type:'shoot',aim:element<HTMLSelectElement>('aim').value as Aim});return;}
   if (!Object.hasOwn(directions, event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
   event.preventDefault();
   run({ type: 'move', direction: directions[event.key as keyof typeof directions] });
