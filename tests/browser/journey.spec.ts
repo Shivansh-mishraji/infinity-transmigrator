@@ -482,3 +482,13 @@ test('capture representative production UI latency and frame intervals',async({p
  const file=info.outputPath('performance.json');await mkdir(dirname(file),{recursive:true});
  await writeFile(file,JSON.stringify({environment:'Hosted Chromium; wall-clock UI response including Playwright waits, not isolated engine or disk latency; idle requestAnimationFrame sample, not combat FPS',project:info.project.name,viewport:page.viewportSize(),timings,frames},null,2)+'\n');
 });
+
+test('interactive guidance recognizes a real move and persists skipped lessons',async({page})=>{
+ await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
+ await expect(page.locator('#tutorial-progress')).toContainText('0 / 14');
+ await page.getByRole('button',{name:'Walk south'}).click();await expect(page.locator('#tutorial-progress')).toContainText('1 / 14');
+ await page.getByRole('button',{name:'Skip current lesson'}).click();await expect(page.locator('#tutorial-progress')).toContainText('2 / 14');
+ await page.reload();await expect(page.locator('#tutorial-progress')).toContainText('2 / 14');
+ await page.getByRole('button',{name:'Hide guidance'}).click();await expect(page.locator('#tutorial-panel')).toBeHidden();
+ await page.getByText('How to play',{exact:true}).click();await page.getByRole('button',{name:'Show contextual guidance'}).click();await expect(page.locator('#tutorial-panel')).toBeVisible();
+});

@@ -31,7 +31,7 @@
       <button data-direction="south" aria-label="Walk south">↓</button>
       <button data-direction="east" aria-label="Walk east">→</button>
     </div>
-    <section id="archery" hidden class="controls" aria-label="Archery"><p id="archery-status"></p><label>Aim <select id="aim"><option value="north">North ↑</option><option value="east" selected>East →</option><option value="south">South ↓</option><option value="west">West ←</option></select></label><button id="shoot">Shoot arrow</button></section>
+    <section id="archery" hidden class="controls" aria-label="Archery"><p id="archery-status"></p><label>Aim <select id="aim"><option value="north">North ↑</option><option value="east" selected>East →</option><option value="south">South ↓</option><option value="west">West ←</option></select></label><button id="shoot">Shoot arrow</button><small>Space also shoots when focus is on the game.</small></section>
     <section class="controls" aria-label="Alderwake Wood">
       <p id="encounter-status" role="status" hidden></p>
       <button id="woods-enter">Enter Alderwake Wood</button>
@@ -46,9 +46,9 @@
       <button id="woods-report" hidden>Show Kael the seal</button>
       <button id="woods-rest" hidden>Rest at the warehouse</button>
     </section>
-    <section class="quest" id="tutorial-panel"><h2>Journey guidance</h2><p id="tutorial-tip"></p><button id="tutorial-skip">Hide guidance</button></section>
+    <section class="quest" id="tutorial-panel"><h2>Journey guidance</h2><p id="tutorial-tip"></p><p id="tutorial-progress"></p><p id="tutorial-current"></p><button id="tutorial-next">Skip current lesson</button> <button id="tutorial-skip">Hide guidance</button></section>
     <section class="quest"><h2>Adventure journal</h2><p id="region-discovery"></p><p id="journal-aftermath"></p><p id="quest-journal"></p>
-    <details><summary>How to play</summary><button id="tutorial-enable">Show contextual guidance</button><p>Walk with arrows or touch controls. Work the fields, gather timber and stone, make equipment at the bench and train before fighting. Guard when enemies telegraph a strike. Retreat to the western trail, use balm or rest at the warehouse. Save or export your journey; reincarnation preserves soul history, not ordinary possessions.</p></details></section>
+    <details><summary>How to play</summary><ul id="tutorial-lessons"></ul><button id="tutorial-enable">Show contextual guidance</button><p>Walk with arrows or touch controls. Work the fields, gather timber and stone, make equipment at the bench and train before fighting. Guard when enemies telegraph a strike. Retreat to the western trail, use balm or rest at the warehouse. Save or export your journey; reincarnation preserves soul history, not ordinary possessions.</p></details></section>
     <section id="archive-panel" hidden aria-label="Forgotten Archive">
      <h2>The Drowned Archive</h2><p class="legend">E entrance · I inscription · L library · R rune · S secret catch · W Witness Ledger</p><p id="archive-lore"></p><p id="archive-hud" hidden></p>
      <div class="controls">

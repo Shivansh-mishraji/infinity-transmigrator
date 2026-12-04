@@ -1,10 +1,11 @@
+import {guidanceAction,guidanceMark,renderGuidance} from './tutorial.ts';
 import {residence} from '../../packages/simulation/residence.ts';
 import {profileSchema,talents,skinTones,hairstyles,hairColors,outfits,backgrounds,type Profile} from '../../packages/souls/profile.ts';
 import {draw} from '../../packages/souls/index.ts';
-import {skills,practice,mastery,craftDays,type Skill} from '../../packages/simulation/skills.ts';
+import {skills,practice,mastery,craftDays,guardCost,manaDiscount,type Skill} from '../../packages/simulation/skills.ts';
 import {type Aim} from '../../packages/combat/projectile.ts';
 import {audioScene,feedback} from './audio.ts';
-import {initialMarket,prices,wallet,stockLimit} from '../../packages/resources/market.ts';
+import {initialMarket,prices,priceFor,wallet,stockLimit} from '../../packages/resources/market.ts';
 import {archiveGate,archiveEntrance,sealDoor,inscription,library,rune,secret,discovery,archiveRoom,archiveStory,enemies,enemyIds,livingEnemy,target,near,same,ember} from '../../packages/combat/archive.ts';
 import type {ArchiveCommand} from '../../packages/simulation/index.ts';
 import { balmPatch, combatStepMs, distance, enemyName, villageGate, woodlandGate } from '../../packages/combat/woodland.ts';
@@ -102,9 +103,10 @@ function renderInventory() {
   const market=world.market??initialMarket();
   element('market-panel').hidden=state.world!=='arcane';
   element('market-status').textContent=`Your wallet: ${wallet(market,state.soul.life)} crowns · Merchant purse: ${market.merchant} · Wage treasury: ${market.treasury}`;
-  element('market-price').textContent=`${items[item].name} · Stock ${market.stock[item]} · Buy ${prices[item].buy} / Sell ${prices[item].sell} crowns`;
+  const sale=priceFor(item,'sell',mastery(branch.events,state.soul.life,'trading')>0);
+  element('market-price').textContent=`${items[item].name} · Stock ${market.stock[item]} · Buy ${prices[item].buy} / Sell ${sale} crowns`;
   element<HTMLButtonElement>('market-buy').disabled=!atBench||!embodiedAdult(state)||market.stock[item]===0||wallet(market,state.soul.life)<prices[item].buy||carriedMass+items[item].massGrams>packLimitGrams;
-  element<HTMLButtonElement>('market-sell').disabled=!atBench||!embodiedAdult(state)||pack[item]===0||market.merchant<prices[item].sell||market.stock[item]>=stockLimit;
+  element<HTMLButtonElement>('market-sell').disabled=!atBench||!embodiedAdult(state)||pack[item]===0||market.merchant<sale||market.stock[item]>=stockLimit;
   const home=residence(state.branches[state.active].events,state.soul.life);
   element('residence-status').textContent=home.occupied?'Cooperative room · personal lawful occupancy · warehouse locker · rest in one day':home.claim?'Former occupancy ended with this physical life.':'No private room yet. Complete one field shift to qualify.';
   element<HTMLButtonElement>('residence-claim').disabled=!atBench||!embodiedAdult(state)||home.occupied||!home.qualified||Boolean(home.claim);
@@ -113,6 +115,7 @@ function renderInventory() {
   element<HTMLButtonElement>('make-arrows').disabled=!atBench||!embodiedAdult(state)||pack.timber<1||pack.stone<1||arrows>20;
   const events=state.branches[state.active].events;
   element('skill-list').replaceChildren(...Object.entries(skills).map(([id,def])=>{const li=document.createElement('li');li.textContent=def.name+' · Level '+(1+mastery(events,state.soul.life,id as Skill,currentLife(state).profile?.background))+' · '+practice(events,state.soul.life,id as Skill)+' activities. '+def.effect;return li;}));
+  const physical=document.createElement('li');physical.textContent='Physical conditioning · Strength '+currentLife(state).strength+' · Training raises strength, equipment eligibility and impact damage.';element('skill-list').append(physical);
   const previous=toolSelection.value;
   const owned=Object.entries(inventory.tools??{}).filter(([,t])=>t.life===state.soul.life&&(t.custody==='pack'||t.custody==='locker'));
   toolSelection.replaceChildren(...owned.map(([id,t])=>new Option(`${definitionOf(t).name} ${id} · ${t.durability}/${definitionOf(t).maxDurability} · ${t.custody}`,id)));
@@ -195,6 +198,7 @@ function render() {
   renderVessel();
   element('settlement-inventory').hidden = inWoods;
   const loadout=combatEquipment(instance.inventory,body.number);
+  const defenseCost=guardCost(branch.events,body.number),manaSaving=manaDiscount(branch.events,body.number);
   const bow=loadout.main?.[1].kind==='bow';
   const arrows=instance.inventory?.arrows?.[body.number]??0;
   element('archery').hidden=!inWoods||!bow;
@@ -215,9 +219,9 @@ function render() {
     leave: inWoods && distance(position, woodlandGate) === 0,
     attack: inWoods && !bow && Boolean(woods?.enemy.health) && !fighter?.swing && !fighter?.cooldown && (fighter?.stamina ?? 0) >= attackCost(loadout.gear),
     ward: inWoods && Boolean(state.soul.wardLesson && fighter?.magic &&
-      fighter.magic.mana >= 4 && !fighter.magic.recovery && !fighter.magic.remaining && !fighter.magic.preparing),
-    mending:inWoods&&Boolean(state.soul.mendingLesson&&body.strength>=5&&fighter&&fighter.health<20&&fighter.magic&&fighter.magic.mana>=3&&!fighter.magic.recovery),
-    guard: inWoods && Boolean(woods?.enemy.health) && !fighter?.guard && !fighter?.swing && (fighter?.stamina ?? 0) >= 2,
+      fighter.magic.mana >= 4-manaSaving && !fighter.magic.recovery && !fighter.magic.remaining && !fighter.magic.preparing),
+    mending:inWoods&&Boolean(state.soul.mendingLesson&&body.strength>=5&&fighter&&fighter.health<20&&fighter.magic&&fighter.magic.mana>=3-manaSaving&&!fighter.magic.recovery),
+    guard: inWoods && Boolean(woods?.enemy.health) && !fighter?.guard && !fighter?.swing && (fighter?.stamina ?? 0) >= defenseCost,
     loot: inWoods && Boolean(woods && woods.enemy.health === 0 && !woods.loot && distance(position, woods.enemy) <= 1),
     forage: inWoods && distance(position, balmPatch) === 0 && Boolean(woods?.herbs),
     heal: inWoods && Boolean(fighter && fighter.balm && fighter.health < 20),
@@ -239,6 +243,7 @@ function render() {
   const seen=(type:string)=>learned.some(e=>e.type===type&&e.world==='arcane');
   tip.textContent=body.death?'Reincarnate to begin another physical life. Your soul remembers learned spells.':inArchive?'Explore the inscription, seal door, library and rune. Orange borders warn of enemy attacks. Retreat via E.':inWoods?'Guard when the enemy prepares a strike. Use balm if injured; with a bow select a direction and shoot.':!seen('farm_shift')?'Walk south to the fields and work a shift for food and crowns.':!seen('resource_transaction')?'Return north to the bench, then west to the timber stand. Select timber and Gather.':!seen('tool_transaction')?'Return to the warehouse bench, choose a recipe and craft an item. Equip it in Owned equipment.':!seen('woodland_discovered')?'Train and talk to Kael at the pool. Prepare before following the eastern road to Alderwake.':a?.outcome?'Adventure complete! Work, trade, train, build relationships, or explore a different timeline. Export a backup before starting another journey.':'Use the Adventure journal for the next objective. Save or export at any time.';
   element('tutorial-panel').hidden=localStorage.getItem('infinity-tutorial-off')==='1';
+  renderGuidance();
   element('region-discovery').textContent='Vesper Hollow'+(woods?' → Alderwake Wood':' → Undiscovered east trail')+(a?' → Forgotten Archive':'');
   const archivePanel=element('archive-panel');
   archivePanel.hidden=state.world!=='arcane'||(!inArchive&&!(inWoods&&same(position,archiveGate))&&!(a?.treasure&& !inWoods));
@@ -260,10 +265,10 @@ function render() {
    attune:inArchive&&Boolean(a?.document&&!a.rune&&near(position,rune)),
    find:inArchive&&Boolean(a?.document&&!a.secret&&near(position,secret)),
    attack:inArchive&&!bow&&Boolean(a&&fighter&&!fighter.swing&&!fighter.cooldown&&!a.cast&&fighter.stamina>=attackCost(loadout.gear)&&target(a,loadout.gear.weapon.reach)),
-   guard:inArchive&&Boolean(fighter&&!fighter.guard&&!fighter.swing&&fighter.stamina>=2),
-   ward:inArchive&&Boolean(state.soul.wardLesson&&fighter?.magic&&fighter.magic.mana>=4&&!fighter.magic.recovery&&!fighter.magic.remaining&&!fighter.magic.preparing),
-   ember:inArchive&&Boolean(a&&state.soul.emberLesson&&body.strength>=5&&fighter?.magic&&fighter.magic.mana>=ember.cost&&!fighter.magic.recovery&&!fighter.swing&&!a.cast&&target(a,ember.reach)),
-   mending:inArchive&&Boolean(state.soul.mendingLesson&&body.strength>=5&&fighter&&fighter.health<20&&fighter.magic&&fighter.magic.mana>=3&&!fighter.magic.recovery),
+   guard:inArchive&&Boolean(fighter&&!fighter.guard&&!fighter.swing&&fighter.stamina>=defenseCost),
+   ward:inArchive&&Boolean(state.soul.wardLesson&&fighter?.magic&&fighter.magic.mana>=4-manaSaving&&!fighter.magic.recovery&&!fighter.magic.remaining&&!fighter.magic.preparing),
+   ember:inArchive&&Boolean(a&&state.soul.emberLesson&&body.strength>=5&&fighter?.magic&&fighter.magic.mana>=ember.cost-manaSaving&&!fighter.magic.recovery&&!fighter.swing&&!a.cast&&target(a,ember.reach)),
+   mending:inArchive&&Boolean(state.soul.mendingLesson&&body.strength>=5&&fighter&&fighter.health<20&&fighter.magic&&fighter.magic.mana>=3-manaSaving&&!fighter.magic.recovery),
    heal:inArchive&&Boolean(fighter&&fighter.balm&&fighter.health<20),
    pacify:inArchive&&Boolean(a?.rune&&!a.pacified&&livingEnemy(a,'archivist')&&near(position,a.enemies.archivist)),
    claim:inArchive&&Boolean(a&&!a.treasure&&(a.pacified||!a.enemies.archivist.health)&&near(position,discovery)),
@@ -452,6 +457,7 @@ function run(action: Command) {
       const before=previous.branches[previous.active].worlds[previous.world].woodland?.fighters[previous.soul.life];
       const after=next.branches[next.active].worlds[next.world].woodland?.fighters[next.soul.life];
       await persist(next);
+      guidanceAction(action);
       if(before&&after&&after.health<before.health)feedback('hurt');
       if(action.type==='move')feedback('step');
       else if(action.type==='shoot')feedback('attack');
@@ -493,14 +499,14 @@ element('new-game').onclick=()=>void perform(async()=>{
 });
 element('save').onclick = () => void perform(async () => {
   await persist(state);
-  notice.textContent = 'Journey saved.';
+  guidanceMark('save');notice.textContent = 'Journey saved.';
 });
 element('export').onclick = () => void perform(async () => {
   const url = URL.createObjectURL(new Blob([await exportSave(state)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = 'infinity-journey.json';
-  link.click();
+  link.click();guidanceMark('save');
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 files.onchange = () => {
@@ -525,7 +531,7 @@ element('tutorial-skip').onclick=()=>{localStorage.setItem('infinity-tutorial-of
 element('tutorial-enable').onclick=()=>{localStorage.removeItem('infinity-tutorial-off');element('tutorial-panel').hidden=false;};
 element('make-arrows').onclick=()=>run({type:'arrows'});
 element('shoot').onclick=()=>run({type:'shoot',aim:element<HTMLSelectElement>('aim').value as Aim});
-inventoryItem.onchange = renderInventory;
+inventoryItem.onchange = ()=>{renderInventory();guidanceMark('inventory');};
 element('will-hero').onclick=()=>run({type:'will',npc:'arcane:hero'});
 element('will-rival').onclick=()=>run({type:'will',npc:'arcane:rival'});
 element('will-clear').onclick=()=>run({type:'will'});
@@ -561,7 +567,7 @@ talk.onclick = () => {
   const area=state.branches[state.active].worlds[state.world];
   const shared=area.archive?.outcome==='reveal'?' The Ledger warns against a single enforced future. I am preparing a lesson for the village.':area.archive?.outcome==='institution'?' The steward is responsible for the public Ledger; its records belong to the settlement.':'';
   dialogue.textContent = `${host.name} · ${localGreeting(state, host.id)}${shared}`;
-  dialogue.hidden = false;
+  dialogue.hidden = false;guidanceMark('talk');
 };
 help.onclick = () => run({ type: 'intervene', id: state.world + ':hero', action: 'help' });
 element('challenge').onclick = () => run({ type: 'intervene', id: state.world + ':hero', action: 'challenge' });
@@ -573,6 +579,7 @@ element('directions').onclick = ({ target }) => {
 };
 document.addEventListener('keydown', event => {
   if (event.target instanceof HTMLElement && event.target.closest('button,select,input,summary')) return;
+  if(event.code==='Space'&&!element<HTMLButtonElement>('shoot').disabled&&!element('archery').hidden){event.preventDefault();run({type:'shoot',aim:element<HTMLSelectElement>('aim').value as Aim});return;}
   if (!Object.hasOwn(directions, event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
   event.preventDefault();
   run({ type: 'move', direction: directions[event.key as keyof typeof directions] });
