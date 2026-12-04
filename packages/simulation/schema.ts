@@ -28,11 +28,11 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event','archive_legacy','residence_claim','market_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','arrow_craft','arrow_shot','equipment_estate','equipment_will','equipment_inheritance', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event','archive_legacy','residence_claim','market_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','arrow_craft','arrow_shot','guard_practice','spell_cast','equipment_estate','equipment_will','equipment_inheritance', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(), item: itemId.optional(),
-    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(), toolAction: toolOperation.optional(), tool: eventId.optional(),toolKind:equipmentKind.optional(),archiveAction:archiveActionSchema.optional(),marketAction:marketActionSchema.optional(),
+    operation: z.enum(['gather', 'deposit', 'withdraw', 'craft']).optional(), x: count.optional(), y: count.optional(), toolAction: toolOperation.optional(), tool: eventId.optional(),toolKind:equipmentKind.optional(),archiveAction:archiveActionSchema.optional(),marketAction:marketActionSchema.optional(),skillBonus:z.boolean().optional(),spell:z.enum(['ward','ember','mending']).optional(),
   }),
   parents: z.array(eventId).max(2),
 });
@@ -330,6 +330,11 @@ const currentSchema = bodyState.extend({ version: z.literal(17) }).superRefine((
     const by=(kind:string)=>history.filter(e=>e.data.archiveAction===kind);
     for(const document of by('document'))emberLessons.add(document.id);
     for(const ledger of by('treasure'))mendingLessons.add(ledger.id);
+    for(const e of timeline.events.filter(e=>e.type==='guard_practice'||e.type==='spell_cast')){
+      const origin=timeline.events.find(parent=>e.parents.includes(parent.id)&&parent.type==='woodland_discovered');
+      const learned=e.data.spell==='ward'?state.soul.wardLesson:e.data.spell==='ember'?state.soul.emberLesson:state.soul.mendingLesson;
+      if(e.world!=='arcane'||!origin||e.parents.length!==1||!e.data.life||!state.bodies.some(b=>b.number===e.data.life&&b.world==='arcane')||(e.type==='spell_cast'&&(!e.data.spell||!learned)))ctx.addIssue({code:'custom',message:'Invalid combat practice receipt'});
+    }
     const legacies=timeline.events.filter(e=>e.type==='archive_legacy');
     const decision=a?.outcome?by(a.outcome)[0]:undefined;
     if(legacies.length>1||legacies.some(e=>e.world!=='arcane'||!decision||e.day<decision.day+30||e.data.life!==decision.data.life||e.parents.length!==1||e.parents[0]!==decision.id||e.data.archiveAction!==a?.outcome))

@@ -21,8 +21,9 @@ export function payCoins(m:Market,life:number,rations:number){
  if(amount){m.treasury-=amount;m.wallets[life]=wallet(m,life)+amount;}
  return amount;
 }
-export function exchange(m:Market,life:number,action:'buy'|'sell',item:Item){
- const cost=prices[item][action],balance=wallet(m,life);
+export const priceFor=(item:Item,action:'buy'|'sell',bonus=false)=>prices[item][action]+Number(action==='sell'&&bonus);
+export function exchange(m:Market,life:number,action:'buy'|'sell',item:Item,bonus=false){
+ const cost=priceFor(item,action,bonus),balance=wallet(m,life);
  if(action==='buy'){
   if(balance<cost||!m.stock[item])throw new Error('Not enough coins or merchant stock');
   m.wallets[life]=balance-cost;m.merchant+=cost;m.stock[item]--;
@@ -34,7 +35,7 @@ export function exchange(m:Market,life:number,action:'buy'|'sell',item:Item){
 }
 export function marketHistory(events:readonly GameEvent[],lives:ReadonlyMap<number,string>){
  let m:Market|undefined;
- const shifts=new Map<string,GameEvent>(),paid=new Set<string>();
+ const shifts=new Map<string,GameEvent>(),paid=new Set<string>(),trades=new Map<number,number>();
  for(const e of events){
   if(e.type==='farm_shift')shifts.set(e.id,e);
   if(e.type!=='market_event')continue;
@@ -46,8 +47,9 @@ export function marketHistory(events:readonly GameEvent[],lives:ReadonlyMap<numb
    if(!shift||shift.world!=='arcane'||shift.data.life!==life||shift.day!==e.day||!shift.data.amount||paid.has(shift.id)||item||amount!==wageAmount(m,shift.data.amount))throw new Error('Invalid or duplicate wage');
    paid.add(shift.id);payCoins(m,life,shift.data.amount);
   }else{
-   if(!item||x!==facility.x||y!==facility.y||e.parents.length||amount!==prices[item][marketAction])throw new Error('Invalid trade location or price');
-   exchange(m,life,marketAction,item);
+   const prior=trades.get(life)??0,bonus=Boolean(e.data.skillBonus);
+   if(!item||x!==facility.x||y!==facility.y||e.parents.length||bonus&&(marketAction!=='sell'||prior<6)||amount!==priceFor(item,marketAction,bonus))throw new Error('Invalid trade location or price');
+   exchange(m,life,marketAction,item,bonus);trades.set(life,prior+1);
   }
  }
  return m;

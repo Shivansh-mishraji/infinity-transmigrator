@@ -145,7 +145,7 @@ export function transferProvisions(source: { provisions: number }, destination: 
   destination.provisions = to.quantity;
 }
 
-export function transact(inventory: Inventory, operation: Operation, item: Item, life: number) {
+export function transact(inventory: Inventory, operation: Operation, item: Item, life: number,skillBonus=false) {
   const owner = String(life);
   const empty = { timber: 0, stone: 0, brace: 0 };
   const pack = inventory.packs[owner] ?? { ...empty };
@@ -167,7 +167,7 @@ export function transact(inventory: Inventory, operation: Operation, item: Item,
     capacity: fromPack ? 24 : pack[item] + Math.floor((packLimitGrams - mass(pack) - toolMass(inventory, life)) / items[item].massGrams),
   };
   const tool = operation === 'gather' && item === 'timber' ? activeTool(inventory, life) : undefined;
-  const quantity = tool && source.quantity >= 2 && destination.capacity - destination.quantity >= 2 ? 2 : 1;
+  const quantity = (tool||skillBonus&&operation==='gather') && source.quantity >= 2 && destination.capacity - destination.quantity >= 2 ? 2 : 1;
   moveQuantity(source, destination, quantity);
   if (tool && quantity === 2) tool.durability--;
   if (operation === 'deposit') {
@@ -202,6 +202,7 @@ export function tradePack(inventory:Inventory,life:number,action:'buy'|'sell',it
 export function inventoryHistory(events: readonly GameEvent[], realm: string, lifeRealms: ReadonlyMap<number, string>) {
   const inventory = initialInventory();
   const wills=new Map<number,'arcane:hero'|'arcane:rival'|undefined>(),dead=new Set<string>(),deadBodies=new Set<number>();
+  const gathered=new Map<string,number>();
   const estates=new Map<number,{id:string;day:number;beneficiary?:'arcane:hero'|'arcane:rival'}>();
   for (const event of events) {
     if (event.world !== realm) continue;
@@ -258,7 +259,10 @@ export function inventoryHistory(events: readonly GameEvent[], realm: string, li
     if (!item || !operation || !life || lifeRealms.get(life) !== realm) throw new Error('Invalid resource owner or operation');
     const site = workSite(operation, item);
     if (event.data.x !== site.x || event.data.y !== site.y) throw new Error('Invalid resource location');
-    transact(inventory, operation, item, life);
+    const key=life+':'+item,prior=gathered.get(key)??0;
+    if(event.data.skillBonus&&(realm!=='arcane'||operation!=='gather'||prior<6))throw new Error('Invalid extraction mastery');
+    transact(inventory, operation, item, life,Boolean(event.data.skillBonus));
+    if(operation==='gather')gathered.set(key,prior+1);
   }
   for(const [life,estate] of estates)if(estate.beneficiary&&Object.values(inventory.tools??{}).some(t=>t.life===life&&t.custody==='estate'))throw new Error('Incomplete beneficiary transfer');
   return inventory;

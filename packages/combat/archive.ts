@@ -77,18 +77,18 @@ export function archiveRoom(p:{x:number;y:number}){
  return p.x<5?'Entrance of the Drowned Archive':p.x<10?(p.y<4?'Ancient library':p.y<6?'Rune chamber':'Lower stacks'):p.y<6?'Guardian chamber':'Throne records vault';
 }
 export const ember={name:'Ember Bolt',cost:3,windup:2,cooldown:8,reach:4,damage:6} as const;
-export function castEmber(a:Archive,p:Fighter,learned:boolean,strength:number){
+export function castEmber(a:Archive,p:Fighter,learned:boolean,strength:number,manaDiscount=0,cooldownDiscount=0){
  const t=target(a,ember.reach);
- if(!learned||strength<5||!t||!p.magic||p.magic.mana<ember.cost||p.magic.recovery||p.swing||p.projectile||a.cast)return false;
- p.magic.mana-=ember.cost;p.magic.recovery=ember.cooldown;a.cast={target:t,steps:ember.windup};return true;
+ if(!learned||strength<5||!t||!p.magic||p.magic.mana<ember.cost-manaDiscount||p.magic.recovery||p.swing||p.projectile||a.cast)return false;
+ p.magic.mana-=ember.cost-manaDiscount;p.magic.recovery=ember.cooldown-cooldownDiscount;a.cast={target:t,steps:ember.windup};return true;
 }
 export function beginArchiveAttack(a:Archive,p:Fighter,g:Gear){
  return !a.cast&&Boolean(target(a,g.weapon.reach))&&startSwing(p,g);
 }
-export function beginArchiveGuard(p:Fighter){return startGuard(p);}
+export function beginArchiveGuard(p:Fighter,cost=2){return startGuard(p,cost);}
 export function stepArchive(a:Archive,p:Fighter,strength:number,g:Gear){
  const defeated:EnemyId[]=[];
- let weaponHit=false,shieldHit=false,armorHit=false;
+ let weaponHit=false,shieldHit=false,armorHit=false,guardedHit=false;
  const hit=(id:EnemyId,n:number)=>{
   const e=a.enemies[id];
   if(!livingEnemy(a,id))return;
@@ -123,6 +123,7 @@ export function stepArchive(a:Archive,p:Fighter,strength:number,g:Gear){
   if(e.windup){
    if(--e.windup===0){
     if(line(a,e,a.position,reach)){
+     if(guarded)guardedHit=true;
      let damage=Math.max(0,(guarded?1:def.damage+(phase?1:0))-(warded?wardDefinition.absorption:0));
      if(guarded&&g.shield&&damage){damage=0;shieldHit=true;}
      if(!guarded&&g.armor&&damage){damage=Math.max(0,damage-2);armorHit=true;}
@@ -139,7 +140,7 @@ export function stepArchive(a:Archive,p:Fighter,strength:number,g:Gear){
    }
   }
  }
- return {defeated,weaponHit,shieldHit,armorHit,died:p.health===0};
+ return {defeated,weaponHit,shieldHit,armorHit,guardedHit,died:p.health===0};
 }
 export const archiveStory={
  inscription:'Ilyra, last Archivist of the River Court: the throne was a device for enforcing a single history, not a crown. The seal opens the witness hall.',

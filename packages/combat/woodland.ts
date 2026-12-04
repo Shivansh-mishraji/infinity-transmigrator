@@ -51,9 +51,9 @@ export function startSwing(player: Fighter,gear:Gear=basicGear) {
   return true;
 }
 
-export function startGuard(player: Fighter) {
-  if (player.guard || player.stamina < 2 || player.swing) return false;
-  player.stamina -= 2;
+export function startGuard(player: Fighter,cost=2) {
+  if (player.guard || player.stamina < cost || player.swing) return false;
+  player.stamina -= cost;
   player.guard = 3;
   return true;
 }
@@ -62,7 +62,7 @@ export function startGuard(player: Fighter) {
 export function stepWoodland(woods: Woodland, player: Fighter, strength: number, equipped: boolean|Gear) {
   const gear=typeof equipped==='boolean'?{...basicGear,weapon:equipped?equipment.drawknife.weapon!:basicGear.weapon}:equipped;
   const enemy = woods.enemy;
-  let weaponHit=false,shieldHit=false,armorHit=false;
+  let weaponHit=false,shieldHit=false,armorHit=false,guardedHit=false;
   const gap = distance(woods.position, enemy);
   const beforeEnemy = enemy.health;
   const beforePlayer = player.health;
@@ -85,7 +85,7 @@ export function stepWoodland(woods: Woodland, player: Fighter, strength: number,
   if (enemy.health > 0) {
     if (enemy.windup) {
       if (--enemy.windup === 0) {
-        if(gap===1){let damage=Math.max(0,(guarded?1:5)-(warded?wardDefinition.absorption:0));
+        if(gap===1){guardedHit=guarded;let damage=Math.max(0,(guarded?1:5)-(warded?wardDefinition.absorption:0));
           if(guarded&&gear.shield&&damage>0){damage=0;shieldHit=true;}
           if(!guarded&&gear.armor&&damage>0){damage=Math.max(0,damage-2);armorHit=true;}
           player.health=Math.max(0,player.health-damage);}
@@ -102,5 +102,5 @@ export function stepWoodland(woods: Woodland, player: Fighter, strength: number,
       else if (dy && woodlandWalkable(enemy.x, enemy.y + dy)) enemy.y += dy;
     }
   }
-  return { defeated: beforeEnemy > 0 && enemy.health === 0, died: beforePlayer > 0 && player.health === 0,weaponHit,shieldHit,armorHit };
+  return { defeated: beforeEnemy > 0 && enemy.health === 0, died: beforePlayer > 0 && player.health === 0,weaponHit,shieldHit,armorHit,guardedHit };
 }

@@ -1,6 +1,6 @@
 import {residence} from './residence.ts';
 import {profileSchema,talents,type Profile} from '../souls/profile.ts';
-import {mastery,craftDays} from './skills.ts';
+import {mastery,craftDays,guardCost,manaDiscount,cooldownDiscount,skilledGear,type Spell} from './skills.ts';
 import {aimSchema,launch,type Aim} from '../combat/projectile.ts';
 import {attackCost} from '../combat/equipment.ts';
 import {initialMarket,payCoins,exchange} from '../resources/market.ts';
@@ -79,6 +79,12 @@ export function command(input: GameState, c: Command): GameState {
  if ((c.type==='residence'||c.type === 'arrows'||c.type==='shoot'||c.type === 'will' || c.type === 'trade' || c.type === 'archive' || c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
    fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
  }
+ const practiceReceipt=(spell?:Spell)=>{
+  const origin=b.events.find(e=>e.type==='woodland_discovered');if(!origin)fail('Missing adventure history');
+  event(s,b,s.world,spell?'spell_cast':'guard_practice',{life:body.number,...(spell?{spell}:{}),summary:spell?'Practiced '+spell:'Blocked a threatening strike.'},[origin.id]);
+ };
+ const discount=()=>manaDiscount(b.events,body.number);
+ const cooling=(spell:Spell)=>cooldownDiscount(b.events,body.number,spell);
  const inWoods = !body.death&&w.woodland?.visitor === body.number;
  const inArchive=!body.death&&w.archive?.visitor===body.number;
  if(inArchive&&!['archive','shoot','move','fork','switch'].includes(c.type))fail('Return to the woodland first');
@@ -116,9 +122,10 @@ export function command(input: GameState, c: Command): GameState {
   if(s.world!=='arcane'||!w.inventory||distance(w.position??spawn,facility)!==0)fail('Visit the Vesper cooperative at the warehouse');
   if(!itemId.safeParse(c.item).success||!['buy','sell'].includes(c.action))fail('Invalid market trade');
   const market=w.market??=initialMarket();
-  const amount=exchange(market,body.number,c.action,c.item);
+  const bonus=c.action==='sell'&&mastery(b.events,body.number,'trading')>0;
+  const amount=exchange(market,body.number,c.action,c.item,bonus);
   tradePack(w.inventory,body.number,c.action,c.item);
-  event(s,b,s.world,'market_event',{life:body.number,marketAction:c.action,item:c.item,amount,x:facility.x,y:facility.y,summary:`${c.action==='buy'?'Bought':'Sold'} one ${c.item} for ${amount} crowns.`});
+  event(s,b,s.world,'market_event',{life:body.number,marketAction:c.action,item:c.item,amount,...(bonus?{skillBonus:true}:{}),x:facility.x,y:facility.y,summary:`${c.action==='buy'?'Bought':'Sold'} one ${c.item} for ${amount} crowns.`});
   break;
  }
  case "archive":{
@@ -188,10 +195,10 @@ export function command(input: GameState, c: Command): GameState {
   }
   const loadout=combatEquipment(w.inventory,body.number);
   if(c.action==='attack'){if(!beginArchiveAttack(a,player,loadout.gear))return input;break;}
-  if(c.action==='guard'){if(!beginArchiveGuard(player))return input;break;}
-  if(c.action==='ward'){if(!s.soul.wardLesson||!player.magic||!castWard(player.magic))return input;break;}
-  if(c.action==='ember'){if(!castEmber(a,player,Boolean(s.soul.emberLesson),body.strength))return input;break;}
-  if(c.action==='mending'){if(!player.magic||!castMending(player.magic,player.health,Boolean(s.soul.mendingLesson),body.strength))return input;break;}
+  if(c.action==='guard'){if(!beginArchiveGuard(player,guardCost(b.events,body.number)))return input;break;}
+  if(c.action==='ward'){if(!s.soul.wardLesson||!player.magic||!castWard(player.magic,discount(),cooling('ward')))return input;practiceReceipt('ward');break;}
+  if(c.action==='ember'){if(!castEmber(a,player,Boolean(s.soul.emberLesson),body.strength,discount(),cooling('ember')))return input;practiceReceipt('ember');break;}
+  if(c.action==='mending'){if(!player.magic||!castMending(player.magic,player.health,Boolean(s.soul.mendingLesson),body.strength,discount(),cooling('mending')))return input;practiceReceipt('mending');break;}
   if(c.action==='heal'){
    if(!player.balm||player.health===20)fail('Healing needs a balm leaf and an injury');
    player.balm--;player.health=Math.min(20,player.health+5);
@@ -199,7 +206,8 @@ export function command(input: GameState, c: Command): GameState {
   }
   if(c.action!=='tick')fail('Unknown archive command');
   const before=JSON.stringify([a,player]);
-  const result=stepArchive(a,player,body.strength,loadout.gear);
+  const result=stepArchive(a,player,body.strength,skilledGear(loadout.gear,loadout.main?.[1].kind,b.events,body.number));
+  if(result.guardedHit)practiceReceipt();
   for(const entry of [result.weaponHit?loadout.main:undefined,result.shieldHit?loadout.off:undefined,result.armorHit?loadout.body:undefined]){
    if(!entry||!w.inventory)continue;wearEquipment(w.inventory,body.number,entry[0]);event(s,b,s.world,'equipment_wear',{life:body.number,tool:entry[0]},[entry[0]]);
   }
@@ -273,17 +281,17 @@ export function command(input: GameState, c: Command): GameState {
      delete player.projectile;
      break;
    }
-   if(c.action==='mending'){if(!player.magic||!castMending(player.magic,player.health,Boolean(s.soul.mendingLesson),body.strength))return input;break;}
+   if(c.action==='mending'){if(!player.magic||!castMending(player.magic,player.health,Boolean(s.soul.mendingLesson),body.strength,discount(),cooling('mending')))return input;practiceReceipt('mending');break;}
    if (c.action === 'ward') {
-     if (!s.soul.wardLesson || !player.magic || !castWard(player.magic)) return input;
-     break;
+     if (!s.soul.wardLesson || !player.magic || !castWard(player.magic,discount(),cooling('ward'))) return input;
+     practiceReceipt('ward');break;
    }
    if (c.action === 'attack') {
      if (woods.enemy.health === 0 || !startSwing(player,combatEquipment(w.inventory,body.number).gear)) return input;
      break;
    }
    if (c.action === 'guard') {
-     if (woods.enemy.health === 0 || !startGuard(player)) return input;
+     if (woods.enemy.health === 0 || !startGuard(player,guardCost(b.events,body.number))) return input;
      break;
    }
    if (c.action === 'loot') {
@@ -312,7 +320,8 @@ export function command(input: GameState, c: Command): GameState {
    if (!player.projectile && !player.swing && !player.guard && !player.cooldown && player.stamina === 10 && !player.magic?.recovery &&
        (woods.enemy.health === 0 || (distance(woods.position, woods.enemy) > 5 && !woods.enemy.windup))) return input;
    const loadout=combatEquipment(w.inventory,body.number);
-   const result=stepWoodland(woods,player,body.strength,loadout.gear);
+   const result=stepWoodland(woods,player,body.strength,skilledGear(loadout.gear,loadout.main?.[1].kind,b.events,body.number));
+   if(result.guardedHit)practiceReceipt();
    for(const entry of [result.weaponHit?loadout.main:undefined,result.shieldHit?loadout.off:undefined,result.armorHit?loadout.body:undefined]){
      if(!entry||!w.inventory)continue;wearEquipment(w.inventory,body.number,entry[0]);event(s,b,s.world,'equipment_wear',{life:body.number,tool:entry[0]},[entry[0]]);
    }
@@ -355,9 +364,10 @@ export function command(input: GameState, c: Command): GameState {
    if (position.x !== spot.x || position.y !== spot.y) fail('Move to the resource or warehouse first');
    const duration = c.operation === 'craft' ? craftDays(3,b.events,body.number,body.profile?.background) : c.operation === 'gather' ? 1 : 0;
    if (duration >= body.lifespan - body.ageDays) fail('The body cannot finish this activity');
-   transact(w.inventory, c.operation, c.item, body.number);
+   const bonus=s.world==='arcane'&&c.operation==='gather'&&c.item!=='brace'&&mastery(b.events,body.number,c.item==='timber'?'woodworking':'mining')>0;
+   transact(w.inventory, c.operation, c.item, body.number,bonus);
    if (duration) advance(s, duration);
-   event(s, b, s.world, 'resource_transaction', { operation: c.operation, item: c.item, life: body.number, x: spot.x, y: spot.y });
+   event(s, b, s.world, 'resource_transaction', { operation: c.operation, item: c.item, life: body.number, ...(bonus?{skillBonus:true}:{}),x: spot.x, y: spot.y });
    break;
  }
  case "farm": {
