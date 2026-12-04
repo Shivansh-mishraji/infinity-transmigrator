@@ -1,3 +1,4 @@
+import {nativeAvailable,nativeFile,nativeSuspended} from './platform.ts';
 import {initShell,refreshShell,refreshShortcuts,drawerOpen,combatMessage} from './shell.ts';
 import {guidanceAction,guidanceMark,renderGuidance} from './tutorial.ts';
 import {residence} from '../../packages/simulation/residence.ts';
@@ -525,13 +526,20 @@ element('save').onclick = () => void perform(async () => {
   guidanceMark('save');notice.textContent = 'Journey saved.';
 });
 element('export').onclick = () => void perform(async () => {
-  const url = URL.createObjectURL(new Blob([await exportSave(state)], { type: 'application/json' }));
+  const data=await exportSave(state);
+  if(nativeAvailable){const result=await nativeFile('write',data);if(!result.cancelled){guidanceMark('save');notice.textContent='Journey exported to the selected document.';}return;}
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = 'infinity-journey.json';
   link.click();guidanceMark('save');
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
+if(nativeAvailable){
+ const label=files.closest('label');if(label)label.hidden=true;
+ const button=document.createElement('button');button.id='native-import';button.textContent='Import';button.type='button';label?.after(button);
+ button.onclick=()=>void perform(async()=>{const result=await nativeFile('read');if(result.cancelled||typeof result.data!=='string'||!confirm('Replace the loaded journey with this save?'))return;await persist(await importSave(result.data));notice.textContent='Journey imported.';});
+}
 files.onchange = () => {
   const file = files.files?.[0];
   files.value = '';
@@ -571,7 +579,7 @@ for (const action of ['enter', 'leave', 'attack', 'guard', 'loot', 'rest', 'fora
 }
 for(const action of ['enter','leave','read','unseal','study','attune','find','attack','guard','ward','ember','mending','heal','pacify','claim','reveal','private','institution'] as const){element('archive-'+action).onclick=()=>run({type:'archive',action:action as ArchiveCommand});}
 window.setInterval(() => {
-  if (document.hidden || drawerOpen() || state.world !== 'arcane' || currentLife(state).death) return;
+  if (document.hidden || nativeSuspended() || drawerOpen() || state.world !== 'arcane' || currentLife(state).death) return;
   if(state.branches[state.active].worlds.arcane.archive?.visitor===state.soul.life){run({type:'archive',action:'tick'});return;}
   if (state.branches[state.active].worlds.arcane.woodland?.visitor === state.soul.life) {
     run({ type: 'woodland', action: 'tick' });

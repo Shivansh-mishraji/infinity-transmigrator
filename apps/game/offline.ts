@@ -1,3 +1,4 @@
+import {nativeAvailable} from './platform.ts';
 const status = document.getElementById('offline-readiness')!;
 const retry = document.getElementById('offline-retry') as HTMLButtonElement;
 const protect = document.getElementById('offline-storage') as HTMLButtonElement;
@@ -36,7 +37,23 @@ async function install() {
     void check();
   } catch { if(navigator.serviceWorker.controller) void check(); else show('Offline installation unavailable. Reconnect and retry.',true); }
 }
-if (!import.meta.env.PROD) show('Offline installation is available in the production build.');
+async function checkBundle(){
+ try{
+  show('Checking installed Android content…');
+  const response=await fetch('/asset-manifest.json',{cache:'no-store'});if(!response.ok)throw new Error('Missing manifest');
+  const manifest=await response.json() as {version:string;assets:{path:string;sha256:string}[]};
+  if(!manifest.assets.length||!manifest.assets.some(a=>a.path==='/index.html'))throw new Error('Missing content');
+  for(const asset of manifest.assets){
+   if(!asset.path.startsWith('/')||asset.path.startsWith('//')||asset.path.includes('..'))throw new Error('Invalid asset path');
+   const file=await fetch(asset.path,{cache:'no-store'});if(!file.ok)throw new Error('Missing '+asset.path);
+   const bytes=await file.arrayBuffer();const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(b=>b.toString(16).padStart(2,'0')).join('');
+   if(hash!==asset.sha256)throw new Error('Integrity mismatch');
+  }
+  show('Offline ready · bundled '+manifest.version.slice(0,12));
+ }catch{show('Installed content could not be verified. Reinstall a trusted game package.',true);}
+}
+if(nativeAvailable){void checkBundle();retry.onclick=()=>void checkBundle();}
+else if (!import.meta.env.PROD) show('Offline installation is available in the production build.');
 else if (!('serviceWorker' in navigator)) show('Offline installation requires a supported secure browser.');
 else {
   navigator.serviceWorker.addEventListener('controllerchange',()=>void check());
@@ -50,7 +67,8 @@ else {
   })();
   void install();
 }
-if(navigator.storage?.persist) {
+if(nativeAvailable){protect.hidden=true;note.textContent='Application-local storage. Export saves before uninstalling or clearing app data.';}
+else if(navigator.storage?.persist) {
   protect.hidden=false;
   protect.onclick=()=>void (async()=>{
     try {

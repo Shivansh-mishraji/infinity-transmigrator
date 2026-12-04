@@ -19,6 +19,8 @@ async function enable(){
 }
 checkbox.addEventListener('change',()=>void enable());music.addEventListener('input',levels);effects.addEventListener('input',levels);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void context?.suspend();else if(checkbox.checked)void enable();});
+window.addEventListener('infinity-suspend',()=>void context?.suspend());
+window.addEventListener('infinity-resume',()=>{if(checkbox.checked&&!document.hidden)void enable();});
 function tone(freq:number,duration:number,delay:number,shape:OscillatorType,bus:GainNode|undefined,volume=.7){
  if(!enabled||document.hidden||!context||!bus||context.state!=='running')return;
  const osc=context.createOscillator(),gain=context.createGain(),at=context.currentTime+delay;
