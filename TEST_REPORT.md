@@ -73,3 +73,7 @@ Strict TypeScript, the production build, 52 Node tests and 12 Chromium tests pas
 ## Checkpoint 13 Vesper Ward
 
 Strict TypeScript, production build, 54 Node tests and 12 Chromium tests passed. The browser journey now reports the seal, learns the ward from Kael, casts and reloads with the depleted mana balance. New tests check windup, duration, cooldown, guard stacking and lesson eligibility. During testing an input could coincide with an IndexedDB combat write and be dropped. The browser now keeps one pending player command while busy. Automatic ticks are skipped while a write is in progress.
+
+## Offline-first checkpoint verification
+
+Commit `b9f1c6422f829205d368314021ace239eb13825d`, hosted run 47262947621: Node 22/24 typecheck, 54 Node tests, production builds, and all 27 Chromium cases passed. Source archive, offline build ZIP, full Git history bundle, screenshot and checksums were created and verified. Twelve prior journeys ran with networking disabled. Dedicated tests verified cold persistent-profile restart, save transfer, disconnected update and interrupted new-version installation. Conventional equipment candidate tests are added and awaiting CI.

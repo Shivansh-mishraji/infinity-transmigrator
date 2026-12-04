@@ -18,3 +18,5 @@ The first conflict over the Vesper Archive already supports divergent outcomes. 
 ## Mandatory offline release acceptance
 
 [OFFLINE_FIRST_ARCHITECTURE.md](OFFLINE_FIRST_ARCHITECTURE.md) is binding for every milestone and the standalone release. Add the installable browser manifest, versioned integrity-checked asset cache, offline startup/readiness, safe updates and actual production-build offline browser journeys. Keep this gate open until verified; preserve all existing gameplay acceptance criteria and the Arcane-only production order. Native packaging and offline verification are required when their respective editions are implemented.
+
+Offline foundation passed hosted verification at b9f1c6422f829205d368314021ace239eb13825d. Full realm offline release gate remains open. Conventional club, sword, spear, shield and armor are an implementation candidate; verify before marking delivered. Bow, beneficiary allocation, archive interior and finished visuals/audio remain open.

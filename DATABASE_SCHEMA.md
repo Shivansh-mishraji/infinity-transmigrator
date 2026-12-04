@@ -61,3 +61,7 @@ Each Arcane instance gains a granary with 24 opening rations, capacity 60, and c
 Tool instances use their crafting event ID. The realm inventory stores owning physical life, custody, durability and equipment state. Replay of tool and resource events checks ingredients, pack mass, ownership and wear. Revision 10 is accepted and upgraded without reconstructing unvisited areas.
 
 Alderwake stores the optional visitor, tile position, per-life health, stamina, balm, strike timers and guard. Its enemy state, defeated status, finite balm and unique loot receipt stay with the timeline. Causal records link the first discovery, victory, evidence and report. Combat death is explicit and may precede natural lifespan expiry.
+
+## Versions 12 and 13
+
+Version 12 adds Vesper Ward soul lesson and body-specific mana and timers. Version 13 extends the equipment receipt format: absent kind still means a legacy drawknife. New gear has creation-event identity, kind, durability, physical owner and custody. Main, off-hand and body slots each allow one equipped item. Wear receipts debit durability after a hit or damage absorption. Death moves that timeline's body-owned equipment into an unclaimed estate with a causal death reference; no automatic reincarnation transfer. Earlier saves migrate without creating items or retroactive receipts. Beneficiary allocation remains open.
