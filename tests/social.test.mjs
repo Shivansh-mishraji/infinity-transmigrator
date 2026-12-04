@@ -39,7 +39,7 @@ test('v3 rebuilds memories using old interventions and v4 rejects fabricated ref
   prior.version = 3;
   for (const world of Object.values(prior.branches.root.worlds)) delete world.social;
   const migrated = importLegacy(JSON.stringify(prior));
-  assert.equal(migrated.version, 16);
+  assert.equal(migrated.version, 17);
   const hero = realm(migrated).social.resident['arcane:hero'];
   assert.equal(hero.memories[0].id, prior.branches.root.events[0].id);
   hero.memories[0].id = 'e999';

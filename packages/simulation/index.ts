@@ -1,3 +1,4 @@
+import {mastery,craftDays} from './skills.ts';
 import {aimSchema,launch,type Aim} from '../combat/projectile.ts';
 import {attackCost} from '../combat/equipment.ts';
 import {initialMarket,payCoins,exchange} from '../resources/market.ts';
@@ -90,10 +91,10 @@ export function command(input: GameState, c: Command): GameState {
   const p=w.woodland!.fighters[body.number],gear=combatEquipment(w.inventory,body.number);
   if(!gear.main||gear.main[1].kind!=='bow'||!w.inventory.arrows?.[body.number])fail('Equip a usable bow and craft arrows');
   if(p.projectile||p.swing||p.guard||p.cooldown||p.stamina<attackCost(gear.gear)||w.archive?.cast)fail('Recover before shooting');
-  const shots=b.events.filter(e=>e.type==='arrow_shot'&&e.data.life===body.number&&e.world==='arcane').length;
+  const bonus=mastery(b.events,body.number,'archery');
   spendArrow(w.inventory,body.number,gear.main[0]);p.stamina-=attackCost(gear.gear);p.cooldown=4;
-  p.projectile=launch(inArchive?w.archive!.position:w.woodland!.position,c.aim,Math.min(2,Math.floor(shots/3)));
-  event(s,b,s.world,'arrow_shot',{life:body.number,tool:gear.main[0],summary:'Released a hunting arrow.'},[gear.main[0]]);break;
+  const shot=event(s,b,s.world,'arrow_shot',{life:body.number,tool:gear.main[0],summary:'Released a hunting arrow.'},[gear.main[0]]);
+  p.projectile={...launch(inArchive?w.archive!.position:w.woodland!.position,c.aim,bonus),receipt:shot};break;
  }
  case "will":{
   if(s.world!=='arcane'||distance(w.position??spawn,facility)!==0)fail('Record the will at the village warehouse');
@@ -325,7 +326,7 @@ export function command(input: GameState, c: Command): GameState {
    const kind=c.kind??'drawknife';
    if(!equipmentKind.safeParse(kind).success||(c.operation!=='make'&&c.kind))fail('Invalid equipment kind');
    if(c.operation==='equip'){const t=w.inventory.tools?.[c.id??''];if(t&&body.strength<definitionOf(t).strength)fail('Train physical strength before equipping this item');}
-   const duration=c.operation==='make'?equipment[kind].days:c.operation==='repair'?1:0;
+   const duration=c.operation==='make'?craftDays(equipment[kind].days,b.events,body.number):c.operation==='repair'?1:0;
    if (duration >= body.lifespan - body.ageDays) fail('The body cannot complete the work');
    if (duration) advance(s, duration);
    const id = event(s, b, s.world, 'tool_transaction', {
@@ -340,7 +341,7 @@ export function command(input: GameState, c: Command): GameState {
    const position = w.position ?? spawn;
    const spot = workSite(c.operation, c.item);
    if (position.x !== spot.x || position.y !== spot.y) fail('Move to the resource or warehouse first');
-   const duration = c.operation === 'craft' ? 3 : c.operation === 'gather' ? 1 : 0;
+   const duration = c.operation === 'craft' ? craftDays(3,b.events,body.number) : c.operation === 'gather' ? 1 : 0;
    if (duration >= body.lifespan - body.ageDays) fail('The body cannot finish this activity');
    transact(w.inventory, c.operation, c.item, body.number);
    if (duration) advance(s, duration);
@@ -354,11 +355,12 @@ export function command(input: GameState, c: Command): GameState {
    }
    const pouches = w.farmPouches!;
    if ((pouches[body.number] ?? 0) >= 12 || w.granary.stock === 0) fail('No wage available or ration pouch full');
-   if (body.lifespan - body.ageDays <= 3) fail('The body cannot finish this shift');
+   const duration=mastery(b.events,body.number,'farming')?2:3;
+   if (body.lifespan - body.ageDays <= duration) fail('The body cannot finish this shift');
    const account = { provisions: pouches[body.number] ?? 0 };
    const paid = payRations(w.granary, account, 2);
    pouches[body.number] = account.provisions;
-   advance(s, 3);
+   advance(s, duration);
    const shift=event(s, b, s.world, 'farm_shift', { life: body.number, amount: paid, summary: 'Worked a shift in the Vesper fields.' });
    const coins=payCoins(w.market??=initialMarket(),body.number,paid);
    if(coins)event(s,b,s.world,'market_event',{life:body.number,marketAction:'wage',amount:coins,summary:`The cooperative paid ${coins} crowns for the shift.`},[shift]);

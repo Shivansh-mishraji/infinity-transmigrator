@@ -408,3 +408,29 @@ test('record equipment beneficiary and observe one transfer after death',async({
  await expect(page.locator('#tool-selection').locator('option')).toHaveCount(0);
  await page.reload();await expect(page.locator('#estate-status')).toContainText('Wooden club → Kael Ashford');
 });
+
+test('craft a hunting bow, aim and fire on mobile; guidance remains disabled across reload',async({page})=>{
+ test.setTimeout(90000);await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await expect(page.locator('#notice')).toContainText('New journey');
+ await page.getByRole('button',{name:'Hide guidance'}).click();
+ await page.reload();await expect(page.locator('#tutorial-panel')).toBeHidden();
+ const walk=async(direction:string)=>{await page.getByRole('button',{name:'Walk '+direction}).click();};
+ await walk('west');
+ for(let n=1;n<=4;n++){await page.getByRole('button',{name:'Gather',exact:true}).click();await expect(page.locator('#item-info')).toContainText('Pack '+n);}
+ await walk('east');await page.getByRole('button',{name:'Make timber brace'}).click();
+ await expect(page.locator('#item-info')).toContainText('Pack 2');
+ await page.locator('#equipment-recipe').selectOption('bow');
+ await page.getByRole('button',{name:'Make hunting bow'}).click();await expect(page.locator('#tool-status')).toContainText('Condition 5 / 5');
+ await page.getByRole('button',{name:'Equip hunting bow'}).click();await expect(page.locator('#tool-status')).toContainText('Equipped');
+ await walk('east');await walk('east');await page.locator('#inventory-item').selectOption('stone');
+ await page.getByRole('button',{name:'Gather',exact:true}).click();await expect(page.locator('#item-info')).toContainText('Pack 1');
+ await walk('west');await walk('west');await page.getByRole('button',{name:'Craft four arrows'}).click();await expect(page.locator('#arrow-count')).toContainText('4/24');
+ await walk('north');for(let i=0;i<6;i++)await walk('east');await walk('south');
+ await page.getByRole('button',{name:'Enter Alderwake Wood'}).click();
+ await expect(page.locator('#archery-status')).toContainText('Arrows 4');
+ await page.locator('#aim').selectOption('east');
+ await page.getByRole('button',{name:'Shoot arrow'}).click();
+ await expect(page.locator('#archery-status')).toContainText('Arrows 3');
+ await page.reload();await expect(page.locator('#archery-status')).toContainText('Arrows 3');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

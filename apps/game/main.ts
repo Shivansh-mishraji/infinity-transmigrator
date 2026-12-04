@@ -1,3 +1,4 @@
+import {skills,practice,mastery,craftDays,type Skill} from '../../packages/simulation/skills.ts';
 import {type Aim} from '../../packages/combat/projectile.ts';
 import {audioScene,feedback} from './audio.ts';
 import {initialMarket,prices,wallet,stockLimit} from '../../packages/resources/market.ts';
@@ -104,13 +105,15 @@ function renderInventory() {
   const arrows=inventory.arrows?.[state.soul.life]??0;
   element('arrow-count').textContent='Quiver: '+arrows+'/24 arrows (four per timber and stone)';
   element<HTMLButtonElement>('make-arrows').disabled=!atBench||!embodiedAdult(state)||pack.timber<1||pack.stone<1||arrows>20;
+  const events=state.branches[state.active].events;
+  element('skill-list').replaceChildren(...Object.entries(skills).map(([id,def])=>{const li=document.createElement('li');li.textContent=def.name+' · Level '+(1+mastery(events,state.soul.life,id as Skill))+' · '+practice(events,state.soul.life,id as Skill)+' activities. '+def.effect;return li;}));
   const previous=toolSelection.value;
   const owned=Object.entries(inventory.tools??{}).filter(([,t])=>t.life===state.soul.life&&(t.custody==='pack'||t.custody==='locker'));
   toolSelection.replaceChildren(...owned.map(([id,t])=>new Option(`${definitionOf(t).name} ${id} · ${t.durability}/${definitionOf(t).maxDurability} · ${t.custody}`,id)));
   if(owned.some(([id])=>id===previous))toolSelection.value=previous;
   const tool=inventory.tools?.[toolSelection.value],d=tool?definitionOf(tool):undefined;
   const kind=recipeSelection.value as Kind,recipe=equipment[kind];
-  element('equipment-recipe-info').textContent=Object.entries(recipe.recipe).filter(([,n])=>n>0).map(([id,n])=>n+' '+id).join(' + ')+` · ${recipe.days} day(s) · ${recipe.massGrams/1000} kg · Strength ${recipe.strength} to equip.`;
+  element('equipment-recipe-info').textContent=Object.entries(recipe.recipe).filter(([,n])=>n>0).map(([id,n])=>n+' '+id).join(' + ')+` · ${craftDays(recipe.days,events,state.soul.life)} day(s) · ${recipe.massGrams/1000} kg · Strength ${recipe.strength} to equip.`;
   element('tool-status').textContent=tool&&d?`${tool.equipped?'Equipped':'Unequipped'} · ${tool.durability===0?'Broken':`Condition ${tool.durability} / ${d.maxDurability}`} · ${tool.custody} · ${d.slot}`:'No equipment owned yet.';
   const toolAllowed={make:canMake(pack,kind),equip:tool?.custody==='pack'&&tool.durability>0&&!tool.equipped&&currentLife(state).strength>=d!.strength,store:tool?.custody==='pack',retrieve:tool?.custody==='locker'&&carriedMass+d!.massGrams<=packLimitGrams,repair:tool?.custody==='pack'&&tool.durability<d!.maxDurability&&pack.timber>=1};
   for(const operation of toolActions){
@@ -224,6 +227,12 @@ function render() {
     Boolean(state.soul.wardLesson) || !branch.events.some(event => event.type === 'woodland_report' && event.data.life === body.number);
   element('woods-rest').hidden = inWoods || !adult || distance(position, facility) !== 0 || !fighter || (fighter.health === 20 && (fighter.magic?.mana ?? 8) === 8);
   const a=archive;
+  const tip=element('tutorial-tip');
+  const learned=branch.events;
+  const seen=(type:string)=>learned.some(e=>e.type===type&&e.world==='arcane');
+  tip.textContent=body.death?'Reincarnate to begin another physical life. Your soul remembers learned spells.':inArchive?'Explore the inscription, seal door, library and rune. Orange borders warn of enemy attacks. Retreat via E.':inWoods?'Guard when the enemy prepares a strike. Use balm if injured; with a bow select a direction and shoot.':!seen('farm_shift')?'Walk south to the fields and work a shift for food and crowns.':!seen('resource_transaction')?'Return north to the bench, then west to the timber stand. Select timber and Gather.':!seen('tool_transaction')?'Return to the warehouse bench, choose a recipe and craft an item. Equip it in Owned equipment.':!seen('woodland_discovered')?'Train and talk to Kael at the pool. Prepare before following the eastern road to Alderwake.':a?.outcome?'Adventure complete! Work, trade, train, build relationships, or explore a different timeline. Export a backup before starting another journey.':'Use the Adventure journal for the next objective. Save or export at any time.';
+  element('tutorial-panel').hidden=localStorage.getItem('infinity-tutorial-off')==='1';
+  element('region-discovery').textContent='Vesper Hollow'+(woods?' → Alderwake Wood':' → Undiscovered east trail')+(a?' → Forgotten Archive':'');
   const archivePanel=element('archive-panel');
   archivePanel.hidden=state.world!=='arcane'||(!inArchive&&!(inWoods&&same(position,archiveGate))&&!(a?.treasure&& !inWoods));
   const journal=element('quest-journal');
@@ -488,6 +497,8 @@ for (const operation of toolActions) {
     type: 'tool', operation: operation as ToolOperation, id: operation === 'make' ? undefined : toolSelection.value,...(operation==='make'?{kind:recipeSelection.value as Kind}:{}),
   });
 }
+element('tutorial-skip').onclick=()=>{localStorage.setItem('infinity-tutorial-off','1');element('tutorial-panel').hidden=true;};
+element('tutorial-enable').onclick=()=>{localStorage.removeItem('infinity-tutorial-off');element('tutorial-panel').hidden=false;};
 element('make-arrows').onclick=()=>run({type:'arrows'});
 element('shoot').onclick=()=>run({type:'shoot',aim:element<HTMLSelectElement>('aim').value as Aim});
 inventoryItem.onchange = renderInventory;

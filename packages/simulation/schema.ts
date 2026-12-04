@@ -350,6 +350,7 @@ const currentSchema = bodyState.extend({ version: z.literal(17) }).superRefine((
       }
       lessons.add(lesson.id);
     }
+    if(Object.entries(woods?.fighters??{}).some(([life,fighter])=>fighter.projectile&&(!fighter.projectile.receipt||woods?.visitor!==Number(life)||!timeline.events.some(e=>e.type==='arrow_shot'&&e.id===fighter.projectile?.receipt&&e.data.life===Number(life)))))ctx.addIssue({code:'custom',message:'Invalid active arrow receipt'});
     if (Object.values(timeline.worlds.arcane.woodland?.fighters ?? {}).some(fighter => !fighter.magic)) {
       ctx.addIssue({ code: 'custom', message: 'Missing body mana state' });
     }

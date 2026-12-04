@@ -46,8 +46,9 @@
       <button id="woods-report" hidden>Show Kael the seal</button>
       <button id="woods-rest" hidden>Rest at the warehouse</button>
     </section>
-    <section class="quest"><h2>Adventure journal</h2><p id="quest-journal"></p>
-    <details><summary>How to play</summary><p>Walk with arrows or touch controls. Work the fields, gather timber and stone, make equipment at the bench and train before fighting. Guard when enemies telegraph a strike. Retreat to the western trail, use balm or rest at the warehouse. Save or export your journey; reincarnation preserves soul history, not ordinary possessions.</p></details></section>
+    <section class="quest" id="tutorial-panel"><h2>Journey guidance</h2><p id="tutorial-tip"></p><button id="tutorial-skip">Hide guidance</button></section>
+    <section class="quest"><h2>Adventure journal</h2><p id="region-discovery"></p><p id="quest-journal"></p>
+    <details><summary>How to play</summary><button id="tutorial-enable">Show contextual guidance</button><p>Walk with arrows or touch controls. Work the fields, gather timber and stone, make equipment at the bench and train before fighting. Guard when enemies telegraph a strike. Retreat to the western trail, use balm or rest at the warehouse. Save or export your journey; reincarnation preserves soul history, not ordinary possessions.</p></details></section>
     <section id="archive-panel" hidden aria-label="Forgotten Archive">
      <h2>The Drowned Archive</h2><p class="legend">E entrance · I inscription · L library · R rune · S secret catch · W Witness Ledger</p><p id="archive-lore"></p><p id="archive-hud" hidden></p>
      <div class="controls">
@@ -105,6 +106,7 @@
       </div>
       <section id="market-panel" class="quest" aria-label="Vesper cooperative"><h2>Vesper cooperative</h2><p>Work the fields for rations and crowns, then trade at the warehouse. The selected inventory item is traded one unit at a time.</p><p id="market-status"></p><p id="market-price"></p><div class="controls"><button id="market-buy">Buy selected item</button><button id="market-sell">Sell selected item</button></div></section>
       <details id="estate-panel"><summary>Equipment inheritance</summary><p id="estate-status"></p><div class="controls"><button id="will-hero">Name Kael</button><button id="will-rival">Name steward</button><button id="will-clear">Leave estate unclaimed</button></div><p>Record your will at the warehouse. A surviving named resident receives your equipment once; ordinary gear never follows the soul automatically.</p></details>
+      <details><summary>Activity skills</summary><ul id="skill-list"></ul><p>Practice is counted for this body on this timeline; learned spells follow the soul.</p></details>
       <section aria-label="Equipment and crafting">
         <label>Recipe <select id="equipment-recipe"></select></label>
         <p id="equipment-recipe-info"></p>

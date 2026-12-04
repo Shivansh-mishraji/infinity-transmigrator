@@ -3,7 +3,7 @@ export const aims=['north','east','south','west'] as const;
 export type Aim=typeof aims[number];
 export const aimSchema=z.enum(aims);
 const count=z.number().int().nonnegative();
-export const projectileSchema=z.object({x:count.max(16),y:count.max(9),aim:aimSchema,remaining:count.min(1).max(5),windup:count.max(2),damage:count.min(3).max(6)});
+export const projectileSchema=z.object({x:count.max(16),y:count.max(9),aim:aimSchema,remaining:count.min(1).max(5),windup:count.max(2),damage:count.min(3).max(6),receipt:z.string().regex(/^e[1-9]\d*$/).optional()});
 export type Projectile=z.infer<typeof projectileSchema>;
 export const arrowRange=5;
 export function launch(point:{x:number;y:number},aim:Aim,bonus:number):Projectile{
