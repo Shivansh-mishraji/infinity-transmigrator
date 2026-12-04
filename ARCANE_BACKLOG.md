@@ -14,3 +14,7 @@ The Forgotten Throne is the active production realm. Every row blocks the standa
 | E · Standalone release | All earlier rows | Finished animation, art, audio, onboarding, accessibility, balancing, desktop and mobile compatibility, deployment readiness | Hosted and local suites, performance measurements, playthroughs, verified archives and release checklist | Open |
 
 The first conflict over the Vesper Archive already supports divergent outcomes. Vesper Hollow's field wages, nearby timber stand, quarry and bench form the current civilian loop. The current Canvas art and short map are development visuals. No playable checkpoint is designated as a public realm release until the gate is met.
+
+## Mandatory offline release acceptance
+
+[OFFLINE_FIRST_ARCHITECTURE.md](OFFLINE_FIRST_ARCHITECTURE.md) is binding for every milestone and the standalone release. Add the installable browser manifest, versioned integrity-checked asset cache, offline startup/readiness, safe updates and actual production-build offline browser journeys. Keep this gate open until verified; preserve all existing gameplay acceptance criteria and the Arcane-only production order. Native packaging and offline verification are required when their respective editions are implemented.
