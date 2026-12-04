@@ -16,7 +16,7 @@ Base checkpoint `917d3d65ffafd1cd7c333cfd039010910f78e13d` on `production/checkp
 
 ## Next implementation task
 
-Add the first learned Arcane spell, a ward taught by Kael after the archive seal is reported. Add body mana, recovery, windup, and a temporary ward with a visible duration. Route it through the fixed-step combat model, migrate existing woodland states, and verify cost, persistence, collision with enemy windup, death, and reload. Then extend Alderwake to the first archive ruin and add a conventional training weapon.
+Implement and verify the essential offline browser foundation under OFFLINE_FIRST_ARCHITECTURE.md, then extend Alderwake to the first archive ruin and add a conventional training weapon. Preserve Vesper Ward and the latest verified combat and persistence behavior.
 
 Current boundaries include shared terrain geometry, time-based body mortality, one vessel per realm and timeline history, and departing bodies that age and eventually die but do not yet choose activities. Newborn time is advanced through waiting until age sixteen. The supported travel model treats the current vessel as accompanying the soul on timeline switches. Multi-arc authored histories, economic and engineering simulation, combat, apocalypse, War of Gods, and release verification remain open.
 
@@ -63,3 +63,11 @@ Make a drawknife at the bench from a brace and stone. An equipped drawknife take
 The east gate leads to Alderwake Wood. The Bramble husk pursues visitors, telegraphs attacks, and resolves strikes on the fixed-step clock. The player can attack unarmed or with the equipped drawknife, guard, step out of range, retreat, use gathered balm or rest at the settlement. One archive seal is recoverable from the defeated husk. Reporting it to Kael affects trust and the Arcane accord. Combat death ends the physical life and preserves the soul.
 
 The drawknife can move between its owner's pack and locker. Cross-owner trade and estate equipment transfer remain open. Crafting advances time atomically, without a resumable job queue. Combat supports one distinct encounter and does not yet provide conventional weapon sets, spellcasting, dungeons or full animation. Arcane remains in development.
+
+## Permanent offline-first directive — documentation checkpoint
+
+Owner approved [OFFLINE_FIRST_ARCHITECTURE.md](OFFLINE_FIRST_ARCHITECTURE.md) for all seven realms. Latest observed gameplay commit before documentation changes: `5e3bb1a9ecc42852469137df03e45b41082aa5b1` (Vesper Ward); GitHub PR workflow reported success. TEST_REPORT.md records 54 Node and 12 Chromium tests at that checkpoint; these counts were not independently rerun during this documentation update.
+
+Preliminary source audit: Vite static build and local TypeScript imports are a useful foundation; inspected index.html lacks a manifest link and inspected apps/game/main.ts has no service-worker registration. Architecture documents report transactional IndexedDB, snapshot copying, main-thread simulation and pending copy-on-write/worker/LOD work. The observed localStorage access is legacy save migration, not primary persistence. No mandatory external fetch was observed in the inspected entry point, but this is not an exhaustive dependency or asset audit. Offline startup, asset integrity, update recovery, quota behavior, performance, complete network independence and native portability remain unverified. No runtime code changed in this documentation checkpoint. Direct git checkout in the current execution environment failed with DNS error `Could not resolve host: github.com`; GitHub connector reads/writes were available. No local build or test execution claimed.
+
+Next bounded task: implement manifest and production asset cache with explicit readiness and safe version transitions, then exercise cold offline launch after installation, gameplay, save/reload/export/import and network-request assertions in Chromium. Keep existing gameplay and old saves intact. Resume Arcane adventure development after the essential offline foundation is verified; all standalone release gates remain open.
