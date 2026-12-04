@@ -1,3 +1,4 @@
+import {validateResidences} from './residence.ts';
 import {profileSchema} from '../souls/profile.ts';
 import {marketSchema,marketActionSchema,marketHistory} from '../resources/market.ts';
 import {archiveSchema,archiveActionSchema,validateArchive,enemyIds} from '../combat/archive.ts';
@@ -27,7 +28,7 @@ const npc = z.object({
 const incident = z.object({
   id: eventId, day: count, world: realm,
   type: z.enum(['arrival', 'help', 'challenge', 'reincarnation', 'death', 'body_departure', 'body_death',
-    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event','archive_legacy','market_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','arrow_craft','arrow_shot','equipment_estate','equipment_will','equipment_inheritance', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
+    'shared_work', 'social_dispute', 'mentorship', 'household_formed', 'dependent_joined', 'dependent_guardian', 'dependent_adult', 'ward_lesson','archive_event','archive_legacy','residence_claim','market_event', 'woodland_discovered', 'woodland_victory', 'woodland_loot', 'woodland_report', 'woodland_gather', 'woodland_heal', 'tool_transaction','equipment_wear','arrow_craft','arrow_shot','equipment_estate','equipment_will','equipment_inheritance', 'farm_shift', 'resource_transaction', 'population_arrival', 'population_birth', 'population_adoption', 'population_death', 'estate_provisions', 'resident_separated', 'resident_death', 'rising_tension', 'negotiated_alliance', 'faction_split', 'crisis_averted', 'crisis']),
   data: z.object({
     summary: z.string().optional(), life: count.min(1).optional(), npc: z.string().optional(), story: z.string().optional(), crisis: z.string().optional(),
     actor: z.string().nullable().optional(), partner: z.string().optional(), amount: count.max(12).optional(), item: itemId.optional(),
@@ -319,6 +320,7 @@ const currentSchema = bodyState.extend({ version: z.literal(17) }).superRefine((
   const emberLessons = new Set<string>();
   const mendingLessons = new Set<string>();
   for (const timeline of Object.values(state.branches)) {
+    try{validateResidences(timeline.events,new Set(state.bodies.filter(b=>b.world==='arcane').map(b=>b.number)));}catch{ctx.addIssue({code:'custom',message:'Invalid residence history'});}
     try{
       const expected=marketHistory(timeline.events,new Map(state.bodies.map(body=>[body.number,body.world])));
       if(JSON.stringify(expected)!==JSON.stringify(timeline.worlds.arcane.market)||Object.entries(timeline.worlds).some(([id,w])=>id!=='arcane'&&w.market!==undefined))throw new Error('Market differs from ledger');

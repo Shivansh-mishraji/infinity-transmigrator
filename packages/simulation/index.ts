@@ -1,3 +1,4 @@
+import {residence} from './residence.ts';
 import {profileSchema,talents,type Profile} from '../souls/profile.ts';
 import {mastery,craftDays} from './skills.ts';
 import {aimSchema,launch,type Aim} from '../combat/projectile.ts';
@@ -23,7 +24,7 @@ import type { GameState, Timeline, GameEvent } from './schema.ts';
 
 export type ArchiveCommand='enter'|'leave'|'read'|'unseal'|'study'|'attune'|'find'|'attack'|'guard'|'ward'|'ember'|'mending'|'heal'|'tick'|'pacify'|'claim'|'reveal'|'private'|'institution';
 export type Command =
- | {type:'arrows'} | {type:'shoot';aim:Aim}
+ | {type:'residence'} | {type:'arrows'} | {type:'shoot';aim:Aim}
   | {type:'will';npc?:'arcane:hero'|'arcane:rival'}
   | {type:'trade';action:'buy'|'sell';item:Item}
   | {type:'archive';action:ArchiveCommand}
@@ -75,7 +76,7 @@ function settleEquipment(s:GameState,b:Timeline,world:string,life:number,death:s
 export function command(input: GameState, c: Command): GameState {
  const s=clone(input), b=s.branches[s.active], w=b.worlds[s.world];
  const body = currentLife(s);
- if ((c.type === 'arrows'||c.type==='shoot'||c.type === 'will' || c.type === 'trade' || c.type === 'archive' || c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
+ if ((c.type==='residence'||c.type === 'arrows'||c.type==='shoot'||c.type === 'will' || c.type === 'trade' || c.type === 'archive' || c.type === 'woodland' || c.type === 'tool' || c.type === 'farm' || c.type === 'resource' || c.type === 'move' || c.type === 'train' || c.type === 'intervene') && !embodiedAdult(s)) {
    fail(body.death ? 'Your soul needs a new body' : 'Wait until this body reaches adulthood');
  }
  const inWoods = !body.death&&w.woodland?.visitor === body.number;
@@ -83,6 +84,13 @@ export function command(input: GameState, c: Command): GameState {
  if(inArchive&&!['archive','shoot','move','fork','switch'].includes(c.type))fail('Return to the woodland first');
  if (inWoods && !['archive','woodland','shoot', 'move', 'fork', 'switch'].includes(c.type)) fail('Return to Vesper Hollow first');
  switch(c.type){
+ case "residence":{
+  if(s.world!=='arcane'||distance(w.position??spawn,facility)!==0)fail('Visit the cooperative warehouse to arrange lodging');
+  const home=residence(b.events,body.number);
+  if(home.claim||!home.qualified)fail('Complete a field shift before applying for a cooperative room');
+  const shift=b.events.findLast(e=>e.type==='farm_shift'&&e.world==='arcane'&&e.data.life===body.number)!;
+  event(s,b,'arcane','residence_claim',{life:body.number,x:facility.x,y:facility.y,summary:'The cooperative granted this body a personal room with access to its existing warehouse locker.'},[shift.id]);break;
+ }
  case "arrows":{
   if(s.world!=='arcane'||!w.inventory||distance(w.position??spawn,facility)!==0)fail('Craft arrows at the warehouse bench');
   if(body.lifespan-body.ageDays<=1)fail('The body cannot finish the work');
@@ -226,8 +234,9 @@ export function command(input: GameState, c: Command): GameState {
    const player = woods?.fighters[body.number];
    if (c.action === 'rest') {
      if (inWoods || distance(position, facility) !== 0 || !player || (player.health === 20 && (player.magic?.mana ?? 8) === 8)) fail('Rest at the warehouse after an injury');
-     if (body.lifespan - body.ageDays <= 3) fail('The body cannot finish resting');
-     advance(s, 3);
+     const days=residence(b.events,body.number).occupied?1:3;
+     if (body.lifespan - body.ageDays <= days) fail('The body cannot finish resting');
+     advance(s, days);
      delete player.projectile;Object.assign(player, initialFighter(), { balm: player.balm });
      break;
    }

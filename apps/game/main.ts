@@ -1,3 +1,4 @@
+import {residence} from '../../packages/simulation/residence.ts';
 import {profileSchema,talents,skinTones,hairstyles,hairColors,outfits,backgrounds,type Profile} from '../../packages/souls/profile.ts';
 import {draw} from '../../packages/souls/index.ts';
 import {skills,practice,mastery,craftDays,type Skill} from '../../packages/simulation/skills.ts';
@@ -104,6 +105,9 @@ function renderInventory() {
   element('market-price').textContent=`${items[item].name} · Stock ${market.stock[item]} · Buy ${prices[item].buy} / Sell ${prices[item].sell} crowns`;
   element<HTMLButtonElement>('market-buy').disabled=!atBench||!embodiedAdult(state)||market.stock[item]===0||wallet(market,state.soul.life)<prices[item].buy||carriedMass+items[item].massGrams>packLimitGrams;
   element<HTMLButtonElement>('market-sell').disabled=!atBench||!embodiedAdult(state)||pack[item]===0||market.merchant<prices[item].sell||market.stock[item]>=stockLimit;
+  const home=residence(state.branches[state.active].events,state.soul.life);
+  element('residence-status').textContent=home.occupied?'Cooperative room · personal lawful occupancy · warehouse locker · rest in one day':home.claim?'Former occupancy ended with this physical life.':'No private room yet. Complete one field shift to qualify.';
+  element<HTMLButtonElement>('residence-claim').disabled=!atBench||!embodiedAdult(state)||home.occupied||!home.qualified||Boolean(home.claim);
   const arrows=inventory.arrows?.[state.soul.life]??0;
   element('arrow-count').textContent='Quiver: '+arrows+'/24 arrows (four per timber and stone)';
   element<HTMLButtonElement>('make-arrows').disabled=!atBench||!embodiedAdult(state)||pack.timber<1||pack.stone<1||arrows>20;
@@ -227,6 +231,7 @@ function render() {
     branch.events.some(event => event.type === 'woodland_report');
   element('woods-learn').hidden = inWoods || !adult || !adjacent || !host.alive || host.trust < 30 ||
     Boolean(state.soul.wardLesson) || !branch.events.some(event => event.type === 'woodland_report' && event.data.life === body.number);
+  element('woods-rest').textContent=residence(branch.events,body.number).occupied?'Rest in your room':'Rest at the warehouse';
   element('woods-rest').hidden = inWoods || !adult || distance(position, facility) !== 0 || !fighter || (fighter.health === 20 && (fighter.magic?.mana ?? 8) === 8);
   const a=archive;
   const tip=element('tutorial-tip');
@@ -515,6 +520,7 @@ for (const operation of toolActions) {
     type: 'tool', operation: operation as ToolOperation, id: operation === 'make' ? undefined : toolSelection.value,...(operation==='make'?{kind:recipeSelection.value as Kind}:{}),
   });
 }
+element('residence-claim').onclick=()=>run({type:'residence'});
 element('tutorial-skip').onclick=()=>{localStorage.setItem('infinity-tutorial-off','1');element('tutorial-panel').hidden=true;};
 element('tutorial-enable').onclick=()=>{localStorage.removeItem('infinity-tutorial-off');element('tutorial-panel').hidden=false;};
 element('make-arrows').onclick=()=>run({type:'arrows'});

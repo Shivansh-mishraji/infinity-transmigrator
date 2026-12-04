@@ -1,9 +1,9 @@
 import {talents,type Background} from '../souls/profile.ts';
 import type {GameEvent} from './schema.ts';
 export const skills={
- farming:{name:'Farming',effect:'After three shifts, work takes two days instead of three.'},
- crafting:{name:'Crafting',effect:'After three completed craft jobs, jobs taking at least two days finish one day sooner.'},
- archery:{name:'Archery',effect:'Every three arrows fired increases arrow damage by one, up to two bonus damage.'},
+ farming:{name:'Farming',effect:'After reaching mastery, work takes two days instead of three.'},
+ crafting:{name:'Crafting',effect:'After reaching mastery, jobs taking at least two days finish one day sooner.'},
+ archery:{name:'Archery',effect:'Each mastery threshold increases arrow damage by one, up to two bonus damage.'},
 } as const;
 export type Skill=keyof typeof skills;
 export function practice(events:readonly GameEvent[],life:number,skill:Skill):number{

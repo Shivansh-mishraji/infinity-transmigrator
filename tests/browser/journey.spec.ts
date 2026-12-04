@@ -449,3 +449,36 @@ test('customized body profile persists and specialty improves farming',async({pa
  for(const day of [3,6,8]){await page.getByRole('button',{name:'Work the Vesper fields'}).click();await expect(page.locator('#status')).toContainText('Day '+day);}
  await page.reload();await expect(page.locator('#body')).toContainText('farmhand');await expect(page.locator('#status')).toContainText('Day 8');
 });
+
+test('earn a cooperative room and retain it after reload',async({page})=>{
+ await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');
+ await page.getByRole('button',{name:'Walk south'}).click();
+ await page.getByRole('button',{name:'Work the Vesper fields'}).click();
+ await expect(page.locator('#status')).toContainText('Day 3');
+ await page.getByRole('button',{name:'Walk north'}).click();
+ await page.getByText('Residence',{exact:true}).click();
+ await page.getByRole('button',{name:'Apply for cooperative room'}).click();
+ await expect(page.locator('#residence-status')).toContainText('personal lawful occupancy');
+ await page.reload();await expect(page.locator('#residence-status')).toContainText('Cooperative room');
+ await expect(page.locator('#residence-claim')).toBeDisabled();
+});
+
+test('capture representative production UI latency and frame intervals',async({page},info)=>{
+ const {writeFile,mkdir}=await import('node:fs/promises');
+ const {dirname}=await import('node:path');
+ const timings:Record<string,number|undefined>={};
+ let start=performance.now();await page.goto('/');await expect(page.locator('#notice')).toContainText('New journey');timings.startupUiMs=performance.now()-start;
+ start=performance.now();await page.getByRole('button',{name:'Walk south'}).click();await expect(page.locator('#location')).toContainText('Position 9, 7');timings.moveUiMs=performance.now()-start;
+ start=performance.now();await page.getByRole('button',{name:'Work the Vesper fields'}).click();await expect(page.locator('#status')).toContainText('Day 3');timings.farmUiMs=performance.now()-start;
+ start=performance.now();await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.locator('#notice')).toContainText('Journey saved');timings.saveUiMs=performance.now()-start;
+ start=performance.now();await page.reload();await expect(page.locator('#status')).toContainText('Day 3');timings.reloadUiMs=performance.now()-start;
+ const frames=await page.evaluate(async()=>{
+  const samples:number[]=[];let previous=0;
+  await new Promise<void>(resolve=>{function frame(now:number){if(previous)samples.push(now-previous);previous=now;if(samples.length>=30)resolve();else requestAnimationFrame(frame);}requestAnimationFrame(frame);});
+  const sorted=[...samples].sort((a,b)=>a-b);
+  return {meanMs:samples.reduce((a,b)=>a+b,0)/samples.length,p95Ms:sorted[Math.floor(sorted.length*.95)],sampleCount:samples.length,jsHeapBytes:(performance as Performance&{memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize};
+ });
+ start=performance.now();await page.getByRole('button',{name:'Wait 10 years'}).click();await expect(page.locator('#status')).toContainText('Day 3653');timings.tenYearUiMs=performance.now()-start;
+ const file=info.outputPath('performance.json');await mkdir(dirname(file),{recursive:true});
+ await writeFile(file,JSON.stringify({environment:'Hosted Chromium; wall-clock UI response including Playwright waits, not isolated engine or disk latency; idle requestAnimationFrame sample, not combat FPS',project:info.project.name,viewport:page.viewportSize(),timings,frames},null,2)+'\n');
+});
