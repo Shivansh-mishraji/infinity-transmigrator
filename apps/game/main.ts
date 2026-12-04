@@ -1,4 +1,4 @@
-import {initShell,refreshShell,refreshShortcuts,drawerOpen} from './shell.ts';
+import {initShell,refreshShell,refreshShortcuts,drawerOpen,combatMessage} from './shell.ts';
 import {guidanceAction,guidanceMark,renderGuidance} from './tutorial.ts';
 import {residence} from '../../packages/simulation/residence.ts';
 import {profileSchema,talents,skinTones,hairstyles,hairColors,outfits,backgrounds,type Profile} from '../../packages/souls/profile.ts';
@@ -158,6 +158,7 @@ function render() {
     element('realm').textContent = 'Unreleased realm';
     element('status').textContent = `Life ${state.soul.life} · Soul XP ${state.soul.xp}`;
     element('body').textContent = '';
+    element('settlement-inventory').hidden=true;
     return;
   }
   renderInventory();
@@ -172,7 +173,7 @@ function render() {
   const archive=instance.archive;
   const inArchive=!body.death&&archive?.visitor===body.number;
   const position = inArchive?archive!.position:inWoods ? woods!.position : instance.position ?? spawn;
-  audioScene(inArchive?'archive':inWoods?'woodland':'village');
+  audioScene(drawerOpen()?'menu':inArchive?(archive&&!archive.pacified&&archive.enemies.archivist.health>0&&position.x>=11&&position.y<=5?'boss':'archive'):inWoods?'woodland':archive?.outcome?'resolution':'village');
   element<HTMLProgressElement>('health-bar').value=fighter?.health??20;
   element<HTMLProgressElement>('mana-bar').value=fighter?.magic?.mana??8;
   element<HTMLProgressElement>('stamina-bar').value=fighter?.stamina??10;
@@ -405,7 +406,7 @@ function render() {
     }
     return line;
   }));
-  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined,fighter,body.profile);
+  drawMap(map, realm, state.world, position, host.alive && !inWoods, adult, inWoods&&!inArchive ? woods : undefined,inArchive?archive:undefined,fighter,body.profile,loadout.main?.[1].kind??(loadout.main?'drawknife':undefined),Boolean(loadout.off),Boolean(loadout.body));
   refreshShell({woods:inWoods,archive:inArchive,adult,bow});
 }
 
@@ -460,17 +461,30 @@ function run(action: Command) {
       const after=next.branches[next.active].worlds[next.world].woodland?.fighters[next.soul.life];
       await persist(next);
       guidanceAction(action);
-      if(before&&after&&after.health<before.health)feedback('hurt');
+      if(before&&after&&after.health<before.health){feedback('hurt');combatMessage('−'+(before.health-after.health)+' health · move or guard');}
+      if(before&&after&&after.health>before.health){feedback('heal');combatMessage('+'+(after.health-before.health)+' health restored');}
+      if((action.type==='woodland'||action.type==='archive')&&action.action==='tick'){
+        const oldArea=previous.branches[previous.active].worlds[previous.world],newArea=next.branches[next.active].worlds[next.world];
+        const hits:string[]=[];
+        if(action.type==='woodland'&&oldArea.woodland&&newArea.woodland&&newArea.woodland.enemy.health<oldArea.woodland.enemy.health)hits.push('−'+(oldArea.woodland.enemy.health-newArea.woodland.enemy.health)+' enemy HP');
+        if(action.type==='archive'&&oldArea.archive&&newArea.archive)for(const id of enemyIds){const damage=oldArea.archive.enemies[id].health-newArea.archive.enemies[id].health;if(damage>0)hits.push(enemies[id].name+' −'+damage+' HP');}
+        if(hits.length){feedback('impact');combatMessage(hits.join(' · '));}
+        const latest=next.branches[next.active].events.slice(previous.branches[previous.active].events.length);
+        if(latest.some(e=>e.type==='guard_practice')){feedback('guard');combatMessage('Blocked a strike');}
+        for(const [id,item] of Object.entries(newArea.inventory?.tools??{}))if(item.durability===0&&(oldArea.inventory?.tools?.[id]?.durability??0)>0)combatMessage(definitionOf(item).name+' broke · repair at the warehouse');
+      }
       if(action.type==='move')feedback('step');
-      else if(action.type==='shoot')feedback('attack');
+      else if(action.type==='shoot'){feedback('bow');combatMessage('Drawing bow · arrow committed');}
       else if(action.type==='arrows'||action.type==='resource'||action.type==='tool'||action.type==='farm'||action.type==='trade')feedback('work');
       else if(action.type==='archive'||action.type==='woodland'){
         if(action.action==='attack')feedback('attack');
         else if(action.action==='guard')feedback('guard');
         else if(action.action==='ward'||action.action==='ember'||action.action==='mending')feedback('spell');
+        else if(action.action==='heal'||action.action==='rest')feedback('heal');
+        else if(action.action==='unseal'||action.action==='attune'||action.action==='find')feedback('rune');
         else if(action.action!=='tick')feedback('notice');
       }else feedback('notice');
-    }
+    }else if((action.type==='woodland'||action.type==='archive')&&action.action!=='tick')combatMessage('Action not ready · check range, mana, stamina and cooldown.');
   });
 }
 

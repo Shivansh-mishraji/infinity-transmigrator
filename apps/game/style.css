@@ -93,3 +93,5 @@ input:not([type=file]):not([type=checkbox]):not([type=range]){max-width:12rem;ba
  .adventure-layout #quick-tip{display:none;}
 }
 @media(prefers-reduced-motion:reduce){button:not(:disabled):active{transform:none;}}
+
+#combat-feedback{font-size:.79rem;line-height:1.2;color:#f4d49b;margin:0;padding:.15rem .3rem;background:#263c32;border-left:2px solid #d5b477}.adventure-layout #combat-feedback{min-width:0}@media(min-width:780px),(orientation:landscape) and (max-height:530px){.adventure-layout #combat-feedback{grid-column:2}}

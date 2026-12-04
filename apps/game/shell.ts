@@ -63,6 +63,7 @@ export function initShell(){
  main.insertBefore(menu,dialog);
  const objective=node('p','quick-objective');play.insertBefore(objective,el('map'));
  const combat=node('p','quick-combat');combat.setAttribute('aria-live','off');el('map').after(combat);
+ const feedback=node('p','combat-feedback');feedback.setAttribute('role','status');feedback.hidden=true;combat.after(feedback);
  const pad=node('div','action-deck');el('directions').before(pad);pad.append(el('directions'));
  const actions=node('div','quick-actions');
  for(const [id,label] of [['attack','Attack'],['guard','Guard'],['cast','Cast'],['heal','Heal']] as const)actions.append(button('quick-'+id,label));
@@ -93,16 +94,17 @@ export function refreshShell(next:typeof regions){
  const combat=archive?el('archive-hud').textContent:woods?el('encounter-status').textContent:'';
  text('quick-combat',combat||'');
  el('quick-combat').hidden=!woods;
- const attack=controls('quick-attack');attack.textContent=bow?'Shoot':'Attack';attack.disabled=!woods||!ready(bow?'shoot':base+'attack');
+ if(!woods)el('combat-feedback').hidden=true;
+ const attack=controls('quick-attack');attack.textContent=bow?'Shoot':'Attack';attack.disabled=!woods||!ready(bow?'shoot':base+'attack');attack.title=attack.disabled?'Wait for recovery, check stamina, range and ammunition.':'Attack with equipped weapon';
  controls('quick-guard').disabled=!woods||!ready(base+'guard');
  controls('quick-heal').disabled=!woods||!ready(base+'heal');
  const spell=el<HTMLSelectElement>('quick-spell');
  const chosen=spell.value;
  for(const option of spell.options)option.disabled=(!archive&&option.value==='ember');
  if(spell.selectedOptions[0]?.disabled)spell.value='ward';
- controls('quick-cast').disabled=!woods||!ready(base+(spell.value||chosen));
+ controls('quick-cast').disabled=!woods||!ready(base+(spell.value||chosen));controls('quick-cast').title='Requires learned spell, sufficient mana and recovery time';
  el('quick-aim').hidden=!woods||!bow;
- el('quick-spell').disabled=!woods;
+ spell.disabled=!woods;
  el('quick-actions').hidden=!woods;
  const candidates=archive?['archive-read','archive-unseal','archive-study','archive-attune','archive-find','archive-pacify','archive-claim','archive-leave']:
  woods?['woods-loot','woods-forage','archive-enter','woods-leave']:
@@ -119,3 +121,10 @@ export function refreshShell(next:typeof regions){
  el('quick-tip').hidden=el('tutorial-panel').hidden;
 }
 export function refreshShortcuts(){refreshShell(regions);}
+let feedbackTimer:number|undefined;
+export function combatMessage(message:string){
+ if(classicLayout||!dialog)return;
+ const p=el('combat-feedback');p.textContent=message;p.hidden=false;
+ if(feedbackTimer!==undefined)window.clearTimeout(feedbackTimer);
+ feedbackTimer=window.setTimeout(()=>{p.hidden=true;},1800);
+}
